@@ -11,9 +11,9 @@
 .words-filter-row::-webkit-scrollbar { display: none; }
 .words-filter-row .chip { flex: 0 0 auto; min-height: var(--tap-target); padding-inline: var(--space-4); }
 .words-list-card { overflow: hidden; padding: 0; }
-.word-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--space-3); padding: var(--space-4); border-bottom: var(--border-width) solid var(--border); }
+.word-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-4); border-bottom: var(--border-width) solid var(--border); }
 .word-item:last-child { border-bottom: 0; }
-.word-kind { display: flex; min-width: var(--tap-target); justify-content: center; padding-top: var(--space-1); }
+.word-kind { display: flex; min-width: var(--tap-target); justify-content: center; }
 .word-pos-chip { display: inline-flex; min-height: var(--badge-height); align-items: center; padding-inline: var(--space-2); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-muted); font-size: var(--fs-xs); font-weight: 700; }
 .word-row-content { min-width: 0; }
 .word-lemma { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1); font-size: var(--fs-lg); font-weight: 700; overflow-wrap: anywhere; }

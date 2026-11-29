@@ -145,14 +145,49 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   display: inline-flex;
   height: var(--badge-height);
   align-items: center;
+  align-self: center;
+  justify-content: center;
   padding: 0 var(--article-pad-inline);
   border-radius: var(--radius-pill);
   font-size: var(--fs-xs);
   font-weight: 700;
+  line-height: 1;
 }
 .article-der { color: var(--art-der); background: var(--art-der-tint); }
 .article-die { color: var(--art-die); background: var(--art-die-tint); }
 .article-das { color: var(--art-das); background: var(--art-das-tint); }
+
+.word-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.card-word {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2-5);
+  flex-wrap: wrap;
+  line-height: 1.15;
+  font-size: clamp(26px, 8vw, 36px);
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.card-word > span { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.card-word .article {
+  display: inline;
+  align-self: center;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+  font-weight: 700;
+  line-height: inherit;
+}
+.card-word .article-der { color: var(--art-der); }
+.card-word .article-die { color: var(--art-die); }
+.card-word .article-das { color: var(--art-das); }
+.card-word-meaning-fa { display: block; width: 100%; text-align: center; }
 
 .banner {
   margin-bottom: var(--space-3);
