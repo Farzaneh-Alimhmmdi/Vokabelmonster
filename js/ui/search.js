@@ -21,9 +21,9 @@ function renderResults(resultsContainer) {
 
   if (searchState.loading) {
     const loadCard = document.createElement('section');
-    loadCard.className = 'card';
+    loadCard.className = 'card search-state-card search-loading-card';
     const p = document.createElement('p');
-    p.className = 'muted';
+    p.className = 'muted search-loading-text';
     p.textContent = 'Searching Wiktionary & MyMemory...';
     loadCard.appendChild(p);
     resultsContainer.appendChild(loadCard);
@@ -32,7 +32,7 @@ function renderResults(resultsContainer) {
 
   if (searchState.error) {
     const errCard = document.createElement('section');
-    errCard.className = 'card';
+    errCard.className = 'card search-state-card search-error-card';
 
     const banner = document.createElement('div');
     banner.className = 'banner banner-error';
@@ -41,12 +41,10 @@ function renderResults(resultsContainer) {
 
     if (searchState.suggestions && searchState.suggestions.length > 0) {
       const sugLabel = document.createElement('div');
-      sugLabel.className = 'muted';
-      sugLabel.style.marginBottom = '6px';
+      sugLabel.className = 'muted search-suggestions-label';
       sugLabel.textContent = 'Did you mean:';
       const sugRow = document.createElement('div');
-      sugRow.className = 'chips-row';
-      sugRow.style.marginBottom = '12px';
+      sugRow.className = 'chips-row search-suggestions';
       for (const s of searchState.suggestions) {
         const chip = document.createElement('button');
         chip.type = 'button';
@@ -64,7 +62,7 @@ function renderResults(resultsContainer) {
 
     const manualBtn = document.createElement('button');
     manualBtn.type = 'button';
-    manualBtn.className = 'btn btn-primary';
+    manualBtn.className = 'btn btn-primary search-manual-button';
     manualBtn.textContent = 'Add Manually';
     manualBtn.onclick = () => {
       setPendingPrefill({ lemma: searchState.query.trim() });
@@ -78,7 +76,7 @@ function renderResults(resultsContainer) {
 
   if (!searchState.result) {
     const emptyCard = document.createElement('section');
-    emptyCard.className = 'card empty-state';
+    emptyCard.className = 'card empty-state search-empty-state';
     emptyCard.textContent =
       'Search any German word to see its article, plural, Persian meaning, and examples.';
     resultsContainer.appendChild(emptyCard);
@@ -87,13 +85,13 @@ function renderResults(resultsContainer) {
 
   const r = searchState.result;
   const resCard = document.createElement('section');
-  resCard.className = 'card';
+  resCard.className = 'card search-result-card';
 
   const head = document.createElement('div');
-  head.className = 'word-head';
+  head.className = 'word-head search-result-head';
 
   const lemmaWrap = document.createElement('div');
-  lemmaWrap.className = 'word-lemma';
+  lemmaWrap.className = 'word-lemma search-result-lemma';
   if (r.article) {
     const art = document.createElement('span');
     art.className = `article-${r.article}`;
@@ -123,9 +121,7 @@ function renderResults(resultsContainer) {
   speakBtn.onclick = () => speakGerman(r.article ? `${r.article} ${r.lemma}` : r.lemma);
 
   const rightGroup = document.createElement('div');
-  rightGroup.style.display = 'flex';
-  rightGroup.style.alignItems = 'center';
-  rightGroup.style.gap = '8px';
+  rightGroup.className = 'search-result-actions';
   rightGroup.append(speakBtn, badge);
 
   head.append(lemmaWrap, rightGroup);
@@ -133,7 +129,7 @@ function renderResults(resultsContainer) {
 
   if (r.meaningFa) {
     const fa = document.createElement('div');
-    fa.className = 'word-meaning-fa';
+    fa.className = 'word-meaning-fa search-meaning-fa';
     fa.dir = 'rtl';
     fa.textContent = r.meaningFa;
     resCard.appendChild(fa);
@@ -141,16 +137,14 @@ function renderResults(resultsContainer) {
 
   if (r.meaningEn) {
     const en = document.createElement('div');
-    en.className = 'muted';
-    en.style.marginTop = '4px';
+    en.className = 'muted search-meaning-en';
     en.textContent = r.meaningEn;
     resCard.appendChild(en);
   }
 
   if (r.verbForms) {
     const vf = document.createElement('div');
-    vf.className = 'muted';
-    vf.style.marginTop = '8px';
+    vf.className = 'muted search-verb-forms';
     vf.textContent = `Verb forms: ${[
       r.verbForms.praeteritum,
       r.verbForms.partizip2,
@@ -163,11 +157,10 @@ function renderResults(resultsContainer) {
 
   if (r.examples && r.examples.length > 0) {
     const exBox = document.createElement('div');
-    exBox.style.marginTop = '10px';
+    exBox.className = 'search-examples';
     for (const ex of r.examples) {
       const p = document.createElement('p');
-      p.className = 'muted';
-      p.style.margin = '4px 0';
+      p.className = 'muted search-example';
       p.textContent = `• ${ex.de}`;
       exBox.appendChild(p);
     }
@@ -175,18 +168,17 @@ function renderResults(resultsContainer) {
   }
 
   const footer = document.createElement('div');
-  footer.style.marginTop = '14px';
+  footer.className = 'search-result-footer';
 
   if (searchState.alreadyInList) {
     const inList = document.createElement('span');
-    inList.className = 'badge';
+    inList.className = 'badge search-already-added';
     inList.textContent = '✓ Already in your list';
     footer.appendChild(inList);
   } else {
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
-    addBtn.className = 'btn btn-primary';
-    addBtn.style.width = '100%';
+    addBtn.className = 'btn btn-primary search-add-button';
     addBtn.textContent = '+ Add to my list';
     addBtn.onclick = () => {
       setPendingPrefill(r);
@@ -262,21 +254,21 @@ async function runSearch(query, resultsContainer) {
 }
 
 export function renderSearch(container) {
+  container.classList.add('search-screen');
   container.innerHTML = '';
 
   const searchCard = document.createElement('section');
-  searchCard.className = 'card';
+  searchCard.className = 'card search-panel';
 
   const h2 = document.createElement('h2');
   h2.textContent = 'Dictionary Search';
   searchCard.appendChild(h2);
 
   const form = document.createElement('form');
-  form.className = 'row-between';
-  form.style.marginTop = '8px';
+  form.className = 'search-form';
 
   const input = document.createElement('input');
-  input.className = 'input';
+  input.className = 'input search-input';
   input.type = 'search';
   input.autocomplete = 'off';
   input.setAttribute('autocorrect', 'off');
@@ -285,7 +277,17 @@ export function renderSearch(container) {
   input.placeholder = 'Type a German word (e.g. Haus, gehen)...';
   input.value = searchState.query;
 
+  const inputWrap = document.createElement('div');
+  inputWrap.className = 'search-input-wrap';
+  const searchIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  searchIcon.setAttribute('viewBox', '0 0 24 24');
+  searchIcon.setAttribute('aria-hidden', 'true');
+  searchIcon.classList.add('search-icon');
+  searchIcon.innerHTML = '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>';
+  inputWrap.append(searchIcon, input);
+
   const resultsContainer = document.createElement('div');
+  resultsContainer.className = 'search-results';
 
   const scheduleSearch = (val) => {
     searchState.query = val.trim();
@@ -306,7 +308,7 @@ export function renderSearch(container) {
 
   const btn = document.createElement('button');
   btn.type = 'submit';
-  btn.className = 'btn btn-primary';
+  btn.className = 'btn btn-primary search-submit';
   btn.textContent = 'Search';
 
   form.onsubmit = (e) => {
@@ -315,7 +317,7 @@ export function renderSearch(container) {
     runSearch(input.value, resultsContainer);
   };
 
-  form.append(input, btn);
+  form.append(inputWrap, btn);
   searchCard.appendChild(form);
   container.append(searchCard, resultsContainer);
 

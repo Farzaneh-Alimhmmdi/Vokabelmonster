@@ -1,8 +1,8 @@
 # Vokabelmonster Handoff
 
-- **Project status**: Word List Library and Goethe level-list import UI implemented; visual redesign Stage 2 (Words + Library) complete; Review flashcard article/lemma alignment hotfix included. iPhone verification is pending.
+- **Project status**: Visual redesign Stage 3 (Search + word detail) complete; waiting for iPhone confirmation before Stage 4.
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **App version in this branch**: `1.4.2`
+- **App version in this branch**: `1.4.3`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases
@@ -16,12 +16,12 @@
 - Phase 7: Paging for 5,000+ cards, SW update toast, in-app error log, Persian README.
 
 ## Current phase
-Original feature phases (0–7) are complete. The visual redesign is being delivered in user-approved stages; Stage 1 (app shell/navigation) and Stage 2 (Words + Library) are complete. Wait for iPhone testing/confirmation before starting Stage 3 (Search + word detail).
+Original feature phases (0–7) are complete. The visual redesign is being delivered in user-approved stages; Stages 1 (app shell/navigation), 2 (Words + Library), and 3 (Search + word detail) are complete. Wait for iPhone testing/confirmation before Stage 4 (Review).
 
 ## File map
 - `index.html`: App shell, iOS meta tags, header, bottom tab bar.
 - `manifest.webmanifest`: PWA manifest with relative `./` paths.
-- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.2`) and relative precache URLs.
+- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.3`) and relative precache URLs.
 - `css/app.css`: Mobile-first styles, light/dark mode CSS variables, safe-area insets.
 - `js/version.js`: Single source of truth for `APP_VERSION`.
 - `js/app.js`: Bootstrap, IndexedDB init, SW registration, hash router.
@@ -67,7 +67,7 @@ python3 -m http.server 8000
 ```
 
 ## NEXT STEP
-Verify the Review article/lemma alignment hotfix on iPhone at 375px and 430px in light and dark mode. Then continue with Stage 3 (Search + word detail), retaining the one-stage-at-a-time review flow.
+Verify Stage 3 on iPhone at 375px and 430px in light and dark mode, especially search input, loading/error/suggestion states, and the full dictionary result card. Then continue with Stage 4 (Review), retaining the one-stage-at-a-time review flow.
 
 ## SHARING & CONVENIENCE (HIGH PRIORITY)
 - Full-database Export/Import JSON (backup) and "Share list" (cards only, no SRS progress). Import merges by normalized lemma, never overwrites, and shows a preview ("12 new, 3 already exist").
@@ -124,7 +124,7 @@ Verify the Review article/lemma alignment hotfix on iPhone at 375px and 430px in
 - Redesigned Library and list details with Goethe-level cards (including Persian level labels and progress), a sticky list-detail heading/progress indicator, clearer list-word rows, and responsive controls. Existing list import, add, share, edit/delete, and selection flows remain available.
 - Added modular screen styles in `css/screens/words.css` and `css/screens/lists.css`; both are under 300 lines and use design tokens. No DB/SRS/routing changes or external dependencies. Version and SW cache are `1.4.1`.
 - Validation: `node --test tests/*.test.mjs` (23/23), JavaScript syntax checks, and `git diff --check` passed. No physical iPhone rendering has been verified yet.
-- Waiting for iPhone smoke-test confirmation before Stage 3 (Search + word detail). Future stages: Stage 4 Review; Stage 5 Stats + Settings.
+- Stage 3 (Search + word detail) is complete. Future stages: Stage 4 Review; Stage 5 Stats + Settings.
 - Backlog only: **Merge Lists into Words**. Keep all six tabs, routing, and the Lists screen as-is; do not implement this backlog item as part of visual redesign.
 
 ## REVIEW FLASHCARD ALIGNMENT HOTFIX
@@ -132,3 +132,10 @@ Verify the Review article/lemma alignment hotfix on iPhone at 375px and 430px in
 - Long German lemmas can wrap/hyphenate; Persian meaning remains a separate centered RTL block below the word line.
 - Review is limited to presentation markup/styles; SRS/review behavior and other screen logic are unchanged. APP_VERSION and SW cache version are `1.4.2`.
 - Requested iPhone cases: `das Haus`, `die Anmeldung`, `der Führerschein`, `die Aufenthaltserlaubnis`, `gehen`, and `die Straße`, at 375px/430px in light/dark mode. Physical iPhone validation is pending.
+
+## UI REDESIGN — STAGE 3 COMPLETE
+- Refreshed Dictionary Search with a token-styled search panel, clear loading/error/empty/suggestion states, responsive result header, structured meanings/verb forms/examples, and a prominent add action.
+- Preserved dictionary lookup, debounce, caching, suggestions, TTS, existing-card detection, and add-to-Words flow; no data, dictionary, or routing behavior changed.
+- Added `css/screens/search.css` to the app stylesheet and service-worker precache. APP_VERSION and cache version are `1.4.3`.
+- Validation: `node --test tests/*.test.mjs`, JavaScript syntax checks, and `git diff --check` passed. iPhone validation is pending.
+- Next: Stage 4 Review after Stage 3 iPhone confirmation.
