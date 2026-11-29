@@ -1,5 +1,5 @@
 export const DB_NAME = 'vokabelmonster';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 let dbPromise = null;
 
@@ -31,6 +31,22 @@ export function openDB() {
 
         db.createObjectStore('settings', { keyPath: 'key' });
         db.createObjectStore('dictCache', { keyPath: 'key' });
+      }
+
+      if (oldVersion < 2) {
+        const snapshots = db.createObjectStore('snapshots', { keyPath: 'key' });
+        const snapshot = { key: 'before-db-v2', createdAt: Date.now(), stores: {} };
+        for (const name of ['cards', 'reviewLog', 'settings', 'dictCache']) {
+          if (!db.objectStoreNames.contains(name)) continue;
+          const request = event.target.transaction.objectStore(name).getAll();
+          request.onsuccess = () => {
+            snapshot.stores[name] = request.result || [];
+            if (Object.keys(snapshot.stores).length === 4) snapshots.put(snapshot);
+          };
+        }
+        db.createObjectStore('wordLists', { keyPath: 'id', autoIncrement: true });
+        const items = db.createObjectStore('wordListItems', { keyPath: 'id', autoIncrement: true });
+        items.createIndex('listId', 'listId', { unique: false });
       }
     };
 
@@ -74,7 +90,7 @@ export async function setSetting(key, value) {
 
 export async function getStoreCounts() {
   const db = await openDB();
-  const stores = ['cards', 'reviewLog', 'settings', 'dictCache'];
+  const stores = ['cards', 'reviewLog', 'settings', 'dictCache', 'wordLists', 'wordListItems'];
   const counts = {};
   for (const name of stores) {
     counts[name] = await new Promise((resolve, reject) => {
@@ -285,17 +301,175 @@ export async function getReviewLogsSince(ts) {
   });
 }
 
+export async function getAllWordLists() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('wordLists', 'readonly');
+    const req = tx.objectStore('wordLists').getAll();
+    req.onsuccess = () => resolve((req.result || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)));
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function getWordListItems(listId) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('wordListItems', 'readonly');
+    const req = tx.objectStore('wordListItems').index('listId').getAll(listId);
+    req.onsuccess = () => resolve((req.result || []).sort((a, b) => a.order - b.order));
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function getAllWordListItems() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('wordListItems', 'readonly');
+    const req = tx.objectStore('wordListItems').getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function createWordList(name, source, items = [], metadata = {}) {
+  const cleanName = String(name || '').trim();
+  if (!cleanName) throw new Error('List name is required.');
+  if (items.length > 20000) throw new Error('A list can contain at most 20,000 words.');
+  const cleanItems = items.filter((item) => String(item?.lemma || '').trim());
+  const db = await openDB();
+  const now = Date.now();
+  const list = await new Promise((resolve, reject) => {
+    const tx = db.transaction('wordLists', 'readwrite');
+    const record = { name: cleanName, source: String(source || '').trim(), createdAt: now, itemCount: cleanItems.length, ...(metadata.level ? { level: String(metadata.level).toUpperCase() } : {}) };
+    const req = tx.objectStore('wordLists').add(record);
+    req.onsuccess = () => resolve({ ...record, id: req.result });
+    req.onerror = () => reject(req.error);
+  });
+  for (let offset = 0; offset < cleanItems.length; offset += 100) {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('wordListItems', 'readwrite');
+      const store = tx.objectStore('wordListItems');
+      cleanItems.slice(offset, offset + 100).forEach((item, index) => {
+        const lemma = String(item.lemma || '').trim();
+        if (!lemma) return;
+        store.add({
+          listId: list.id, lemma, article: item.article || null, plural: item.plural || null,
+          meaningFa: item.meaningFa || null, meaningEn: item.meaningEn || null,
+          example: item.example || null, pos: item.pos || null, topic: item.topic || null, notes: item.notes || null,
+          order: Number.isInteger(item.order) ? item.order : offset + index, cardId: null,
+        });
+      });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('Could not save list items.'));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return list;
+}
+
+export async function replaceWordListItems(listId, name, source, items, metadata = {}) {
+  const cleanItems = (items || []).filter((item) => String(item?.lemma || '').trim());
+  if (cleanItems.length > 20000) throw new Error('A list can contain at most 20,000 words.');
+  const db = await openDB();
+  const existing = await getWordListItems(listId);
+  for (let offset = 0; offset < existing.length; offset += 200) {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('wordListItems', 'readwrite');
+      existing.slice(offset, offset + 200).forEach((item) => tx.objectStore('wordListItems').delete(item.id));
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+  }
+  for (let offset = 0; offset < cleanItems.length; offset += 100) {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('wordListItems', 'readwrite');
+      const store = tx.objectStore('wordListItems');
+      cleanItems.slice(offset, offset + 100).forEach((item, index) => store.add({
+        listId, lemma: String(item.lemma).trim(), article: item.article || null, plural: item.plural || null,
+        meaningFa: item.meaningFa || null, meaningEn: item.meaningEn || null, example: item.example || null,
+        pos: item.pos || null, topic: item.topic || null, notes: item.notes || null,
+        order: Number.isInteger(item.order) ? item.order : offset + index, cardId: null,
+      }));
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return updateWordList(listId, { name, source, level: metadata.level || null, itemCount: cleanItems.length });
+}
+
+export async function updateWordList(id, patch) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('wordLists', 'readwrite');
+    const store = tx.objectStore('wordLists');
+    const req = store.get(id);
+    req.onsuccess = () => {
+      if (!req.result) return reject(new Error('List not found.'));
+      const updated = { ...req.result, ...patch, id, name: String(patch.name ?? req.result.name).trim(), source: String(patch.source ?? req.result.source).trim() };
+      store.put(updated);
+      tx.oncomplete = () => resolve(updated);
+    };
+    req.onerror = () => reject(req.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function updateWordListItem(id, patch) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('wordListItems', 'readwrite');
+    const store = tx.objectStore('wordListItems');
+    const req = store.get(id);
+    req.onsuccess = () => {
+      if (!req.result) return reject(new Error('List item not found.'));
+      const updated = { ...req.result, ...patch, id, listId: req.result.listId };
+      store.put(updated);
+      tx.oncomplete = () => resolve(updated);
+    };
+    req.onerror = () => reject(req.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function deleteWordListItem(id, listId) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['wordListItems', 'wordLists'], 'readwrite');
+    tx.objectStore('wordListItems').delete(id);
+    const listStore = tx.objectStore('wordLists');
+    const req = listStore.get(listId);
+    req.onsuccess = () => { if (req.result) listStore.put({ ...req.result, itemCount: Math.max(0, req.result.itemCount - 1) }); };
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function deleteWordList(id) {
+  const db = await openDB();
+  const items = await getWordListItems(id);
+  for (let i = 0; i < items.length; i += 100) {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('wordListItems', 'readwrite');
+      items.slice(i, i + 100).forEach((item) => tx.objectStore('wordListItems').delete(item.id));
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('wordLists', 'readwrite');
+    tx.objectStore('wordLists').delete(id);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
 export async function exportFullBackup() {
-  const [cards, reviewLog] = await Promise.all([
-    getAllCards(),
-    getReviewLogsSince(0),
+  const [cards, reviewLog, wordLists, wordListItems] = await Promise.all([
+    getAllCards(), getReviewLogsSince(0), getAllWordLists(), getAllWordListItems(),
   ]);
   return {
-    type: 'vokabelmonster-backup',
-    dbVersion: DB_VERSION,
-    exportedAt: Date.now(),
-    cards,
-    reviewLog,
+    type: 'vokabelmonster-backup', dbVersion: DB_VERSION, exportedAt: Date.now(),
+    cards, reviewLog, wordLists, wordListItems,
   };
 }
 
@@ -344,20 +518,69 @@ export async function importCardsMerge(incomingCards, { includeSrs = false } = {
   return { added, skipped };
 }
 
+export async function exportWordListShare(listId) {
+  const list = (await getAllWordLists()).find((entry) => entry.id === listId);
+  if (!list) throw new Error('List not found.');
+  const items = (await getWordListItems(listId)).map((item) => ({
+    lemma: item.lemma, article: item.article || null, plural: item.plural || null,
+    meaningFa: item.meaningFa || null, meaningEn: item.meaningEn || null,
+    example: item.example || null, pos: item.pos || null, topic: item.topic || null, notes: item.notes || null, order: item.order,
+  }));
+  return { type: 'vokabelmonster-share-list', exportedAt: Date.now(), name: list.name, source: list.source, level: list.level || null, items };
+}
+
+export async function takeAutomaticSnapshot() {
+  const [cards, reviewLog, settings, dictCache, wordLists, wordListItems] = await Promise.all([
+    getAllCards(), getReviewLogsSince(0), getAllSettings(), getAllFromStore('dictCache'), getAllWordLists(), getAllWordListItems(),
+  ]);
+  const snapshot = { key: `manual-${Date.now()}`, createdAt: Date.now(), stores: { cards, reviewLog, settings, dictCache, wordLists, wordListItems } };
+  const db = await openDB();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('snapshots', 'readwrite');
+    tx.objectStore('snapshots').put(snapshot);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  return snapshot;
+}
+
+async function getAllFromStore(name) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(name, 'readonly');
+    const req = tx.objectStore(name).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function getAllSettings() {
+  return getAllFromStore('settings');
+}
+
+async function importWordLists(lists, items) {
+  let added = 0;
+  const oldLists = await getAllWordLists();
+  for (const list of lists || []) {
+    if (oldLists.some((old) => old.name === list.name && old.source === (list.source || ''))) continue;
+    const sourceItems = (items || []).filter((item) => item.listId === list.id).sort((a, b) => a.order - b.order);
+    const created = await createWordList(list.name, list.source, sourceItems, { level: list.level });
+    if (list.createdAt) await updateWordList(created.id, { createdAt: list.createdAt, level: list.level || null });
+    added++;
+  }
+  return added;
+}
+
 export async function importFullBackup(data) {
+  await takeAutomaticSnapshot();
   const cards = Array.isArray(data?.cards) ? data.cards : [];
   const res = await importCardsMerge(cards, { includeSrs: true });
   const logs = Array.isArray(data?.reviewLog) ? data.reviewLog : [];
   for (const l of logs) {
     if (l && l.cardId && l.ts) {
-      await addReviewLog({
-        cardId: l.cardId,
-        ts: l.ts,
-        rating: l.rating,
-        prevInterval: l.prevInterval ?? 0,
-        newInterval: l.newInterval ?? 0,
-      });
+      await addReviewLog({ cardId: l.cardId, ts: l.ts, rating: l.rating, prevInterval: l.prevInterval ?? 0, newInterval: l.newInterval ?? 0 });
     }
   }
+  res.listsAdded = await importWordLists(data?.wordLists, data?.wordListItems);
   return res;
 }

@@ -6,4 +6,6 @@ Thumbs.db
 .vscode/
 .idea/
 node_modules/
+/imports/
+*.pdf
 .env

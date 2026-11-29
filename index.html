@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Vokabelmonster" />
-    <meta name="theme-color" content="#FF8C42" />
+    <meta name="theme-color" content="#6D4AFF" />
     <title>Vokabelmonster</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png" />
@@ -31,25 +31,30 @@
 
     <nav class="tab-bar" aria-label="Main navigation">
       <div class="tab-bar-inner">
-        <a href="#/search" class="tab-link" data-route="search">
-          <span class="tab-icon" aria-hidden="true">🔍</span>
-          <span>Search</span>
+        <a href="#/search" class="tab-link" data-route="search" aria-label="Search">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span class="tab-label">Search</span>
         </a>
-        <a href="#/review" class="tab-link" data-route="review">
-          <span class="tab-icon" aria-hidden="true">🧠</span>
-          <span>Review</span>
+        <a href="#/review" class="tab-link" data-route="review" aria-label="Review">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="14" height="13" rx="3"/><path d="M7 4h11a3 3 0 0 1 3 3v10"/></svg>
+          <span class="review-due-dot" id="review-due-dot" hidden></span>
+          <span class="tab-label">Review</span>
         </a>
-        <a href="#/words" class="tab-link" data-route="words">
-          <span class="tab-icon" aria-hidden="true">📚</span>
-          <span>Words</span>
+        <a href="#/words" class="tab-link" data-route="words" aria-label="Words">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
+          <span class="tab-label">Words</span>
         </a>
-        <a href="#/stats" class="tab-link" data-route="stats">
-          <span class="tab-icon" aria-hidden="true">📊</span>
-          <span>Stats</span>
+        <a href="#/lists" class="tab-link" data-route="lists" aria-label="Lists">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>
+          <span class="tab-label">Lists</span>
         </a>
-        <a href="#/settings" class="tab-link" data-route="settings">
-          <span class="tab-icon" aria-hidden="true">⚙️</span>
-          <span>Settings</span>
+        <a href="#/stats" class="tab-link" data-route="stats" aria-label="Stats">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>
+          <span class="tab-label">Stats</span>
+        </a>
+        <a href="#/settings" class="tab-link" data-route="settings" aria-label="Settings">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+          <span class="tab-label"><span class="settings-label-full">Settings</span><span class="settings-label-short">More</span></span>
         </a>
       </div>
     </nav>

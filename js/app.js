@@ -1,7 +1,8 @@
-import { openDB } from './db.js';
+import { openDB, getAllCards } from './db.js';
 import { renderSearch } from './ui/search.js';
 import { renderReview } from './ui/review.js';
 import { renderWords } from './ui/words.js';
+import { renderLists } from './ui/lists.js';
 import { renderStats } from './ui/stats.js';
 import { renderSettings } from './ui/settings.js';
 
@@ -9,9 +10,13 @@ const ROUTES = {
   search: renderSearch,
   review: renderReview,
   words: renderWords,
+  lists: renderLists,
   stats: renderStats,
   settings: renderSettings,
 };
+const HEADER_COLLAPSE_SCROLL = Number.parseFloat(
+  getComputedStyle(document.documentElement).getPropertyValue('--header-collapse-scroll')
+);
 
 function getRoute() {
   const hash = window.location.hash.replace(/^#\/?/, '').split('?')[0];
@@ -30,17 +35,40 @@ function updateNetworkStatus() {
   }
 }
 
+async function updateReviewDueIndicator() {
+  const dot = document.getElementById('review-due-dot');
+  const reviewTab = document.querySelector('.tab-link[data-route="review"]');
+  if (!dot || !reviewTab) return;
+  try {
+    const cards = await getAllCards();
+    const due = cards.some((card) => card.srs && card.srs.state !== 'new' && (card.srs.due ?? 0) <= Date.now());
+    dot.hidden = !due;
+    reviewTab.setAttribute('aria-label', due ? 'Review, cards due' : 'Review');
+  } catch {
+    dot.hidden = true;
+  }
+}
+
+function updateHeaderCollapse() {
+  const header = document.querySelector('.app-header');
+  if (header) header.classList.toggle('is-collapsed', window.scrollY > HEADER_COLLAPSE_SCROLL);
+}
+
 async function renderCurrentRoute() {
   const route = getRoute();
   const main = document.getElementById('app-main');
   if (!main) return;
 
   document.querySelectorAll('.tab-link').forEach((link) => {
-    link.classList.toggle('active', link.dataset.route === route);
+    const active = link.dataset.route === route;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
   });
 
   try {
     await ROUTES[route](main);
+    updateReviewDueIndicator();
   } catch (err) {
     main.innerHTML = '';
     const card = document.createElement('section');
@@ -126,6 +154,8 @@ async function init() {
   window.addEventListener('online', updateNetworkStatus);
   window.addEventListener('offline', updateNetworkStatus);
   window.addEventListener('hashchange', renderCurrentRoute);
+  window.addEventListener('scroll', updateHeaderCollapse, { passive: true });
+  updateHeaderCollapse();
 
   try {
     await openDB();

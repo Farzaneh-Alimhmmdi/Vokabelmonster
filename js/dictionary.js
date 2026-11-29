@@ -106,11 +106,19 @@ export async function fetchWiktionary(word, signal) {
   };
 }
 
-export async function fetchMyMemory(word, targetLang = 'fa') {
+export async function fetchWiktionarySuggestions(word, signal) {
+  const url = `https://de.wiktionary.org/w/api.php?action=opensearch&search=${encodeURIComponent(word)}&limit=5&namespace=0&format=json&origin=*`;
+  const res = await fetch(url, { signal });
+  if (!res.ok) return [];
+  const json = await res.json();
+  return Array.isArray(json?.[1]) ? json[1] : [];
+}
+
+export async function fetchMyMemory(word, targetLang = 'fa', signal) {
   const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(
     word
   )}&langpair=de|${targetLang}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`MyMemory HTTP ${res.status}`);
   const json = await res.json();
   const text = json?.responseData?.translatedText || '';
@@ -118,14 +126,14 @@ export async function fetchMyMemory(word, targetLang = 'fa') {
   return text.trim();
 }
 
-export async function lookupWord(query) {
+export async function lookupWord(query, signal) {
   const clean = String(query || '').trim();
   if (!clean) throw new Error('Empty query');
 
   const [wikiRes, faRes, enRes] = await Promise.allSettled([
-    fetchWiktionary(clean),
-    fetchMyMemory(clean, 'fa'),
-    fetchMyMemory(clean, 'en'),
+    fetchWiktionary(clean, signal),
+    fetchMyMemory(clean, 'fa', signal),
+    fetchMyMemory(clean, 'en', signal),
   ]);
 
   const wiki = wikiRes.status === 'fulfilled' ? wikiRes.value : null;
