@@ -1,8 +1,8 @@
 # Vokabelmonster Handoff
 
-- **Project status**: Word List Library and Goethe level-list import UI implemented; visual redesign Stage 2 (Words + Library) complete; waiting for iPhone confirmation before Stage 3.
+- **Project status**: Word List Library and Goethe level-list import UI implemented; visual redesign Stage 2 (Words + Library) complete; Review flashcard article/lemma alignment hotfix included. iPhone verification is pending.
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **App version in this branch**: `1.4.1`
+- **App version in this branch**: `1.4.2`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases
@@ -21,14 +21,14 @@ Original feature phases (0–7) are complete. The visual redesign is being deliv
 ## File map
 - `index.html`: App shell, iOS meta tags, header, bottom tab bar.
 - `manifest.webmanifest`: PWA manifest with relative `./` paths.
-- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.1`) and relative precache URLs.
+- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.2`) and relative precache URLs.
 - `css/app.css`: Mobile-first styles, light/dark mode CSS variables, safe-area insets.
 - `js/version.js`: Single source of truth for `APP_VERSION`.
 - `js/app.js`: Bootstrap, IndexedDB init, SW registration, hash router.
 - `js/db.js`: IndexedDB wrapper and schema v2 (`cards`, `reviewLog`, `settings`, `dictCache`, `wordLists`, `wordListItems`, `snapshots`).
 - `js/ui/lists.js`, `js/word-lists.js`: imported-list library UI and pure parser/duplicate matching helpers.
 - `js/ui/search.js`: Search tab UI and dictionary lookup.
-- `js/ui/review.js`: Review tab placeholder.
+- `js/ui/review.js`: Review queue, flashcard, and exercise modes.
 - `js/ui/words.js`: Words CRUD, search/tag filters, and backup UI.
 - `js/ui/stats.js`: Stats tab placeholder.
 - `js/ui/settings.js`: Settings & diagnostics (version, network, storage persistence, DB counts).
@@ -67,7 +67,7 @@ python3 -m http.server 8000
 ```
 
 ## NEXT STEP
-Wait for the user's iPhone smoke-test confirmation of UI redesign Stage 2. Do not start Stage 3 before confirmation.
+Verify the Review article/lemma alignment hotfix on iPhone at 375px and 430px in light and dark mode. Then continue with Stage 3 (Search + word detail), retaining the one-stage-at-a-time review flow.
 
 ## SHARING & CONVENIENCE (HIGH PRIORITY)
 - Full-database Export/Import JSON (backup) and "Share list" (cards only, no SRS progress). Import merges by normalized lemma, never overwrites, and shows a preview ("12 new, 3 already exist").
@@ -126,3 +126,9 @@ Wait for the user's iPhone smoke-test confirmation of UI redesign Stage 2. Do no
 - Validation: `node --test tests/*.test.mjs` (23/23), JavaScript syntax checks, and `git diff --check` passed. No physical iPhone rendering has been verified yet.
 - Waiting for iPhone smoke-test confirmation before Stage 3 (Search + word detail). Future stages: Stage 4 Review; Stage 5 Stats + Settings.
 - Backlog only: **Merge Lists into Words**. Keep all six tabs, routing, and the Lists screen as-is; do not implement this backlog item as part of visual redesign.
+
+## REVIEW FLASHCARD ALIGNMENT HOTFIX
+- Default flashcard article and lemma share a centered flex line; the article is plain, color-coded text while article badges remain 24px pills in row/result contexts.
+- Long German lemmas can wrap/hyphenate; Persian meaning remains a separate centered RTL block below the word line.
+- Review is limited to presentation markup/styles; SRS/review behavior and other screen logic are unchanged. APP_VERSION and SW cache version are `1.4.2`.
+- Requested iPhone cases: `das Haus`, `die Anmeldung`, `der Führerschein`, `die Aufenthaltserlaubnis`, `gehen`, and `die Straße`, at 375px/430px in light/dark mode. Physical iPhone validation is pending.

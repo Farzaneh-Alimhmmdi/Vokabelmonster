@@ -451,13 +451,13 @@ export async function renderReview(container) {
 
   // Default: Flashcard mode
   const lemmaEl = document.createElement('div');
-  lemmaEl.style.fontSize = '28px';
-  lemmaEl.style.fontWeight = '700';
+  lemmaEl.className = 'card-word';
+  lemmaEl.lang = 'de';
   lemmaEl.style.margin = '14px 0';
   if (card.article) {
     const art = document.createElement('span');
-    art.className = `article-${card.article}`;
-    art.textContent = `${card.article} `;
+    art.className = `article article-${card.article}`;
+    art.textContent = card.article;
     lemmaEl.appendChild(art);
   }
   const lem = document.createElement('span');
@@ -489,6 +489,7 @@ export async function renderReview(container) {
 
   if (card.meaningFa) {
     const fa = document.createElement('div');
+    fa.className = 'card-word-meaning-fa';
     fa.dir = 'rtl';
     fa.style.fontSize = '20px';
     fa.style.fontWeight = '600';
