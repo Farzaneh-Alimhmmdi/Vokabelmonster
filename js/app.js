@@ -2,6 +2,7 @@ import { openDB } from './db.js';
 import { renderSearch } from './ui/search.js';
 import { renderReview } from './ui/review.js';
 import { renderWords } from './ui/words.js';
+import { renderLists } from './ui/lists.js';
 import { renderStats } from './ui/stats.js';
 import { renderSettings } from './ui/settings.js';
 
@@ -9,6 +10,7 @@ const ROUTES = {
   search: renderSearch,
   review: renderReview,
   words: renderWords,
+  lists: renderLists,
   stats: renderStats,
   settings: renderSettings,
 };

@@ -1,0 +1,433 @@
+import {
+  getAllCards, getAllWordLists, getWordListItems, createWordList, updateWordList,
+  updateWordListItem, deleteWordListItem, deleteWordList, addCard, deleteCard, getCardById, getDictCache,
+  setDictCache, getSetting, exportWordListShare, replaceWordListItems,
+} from '../db.js';
+import { lookupWord } from '../dictionary.js';
+import { speakGerman } from '../tts.js';
+import { isWordInDeck, parseWordListText, splitArticle } from '../word-lists.js';
+
+const LEVELS = [
+  { level: 'A1', name: 'Goethe A1 (Start Deutsch 1)' },
+  { level: 'A2', name: 'Goethe A2' },
+  { level: 'B1', name: 'Goethe B1' },
+];
+const PAGE_SIZE = 50;
+const state = { listId: null, createOpen: false, editingList: false, search: '', statusFilter: 'all', topicFilter: 'all', page: 1, multi: false, selected: new Set(), confirm: null, editingItem: null, parsed: null, busy: false, pendingLevelImport: null };
+
+function button(label, action, cls = 'btn btn-sm') {
+  const el = document.createElement('button');
+  el.type = 'button'; el.className = cls; el.textContent = label; el.onclick = action;
+  return el;
+}
+
+function toast(message, error = false, undo = null) {
+  document.querySelector('.list-toast')?.remove();
+  const el = document.createElement('div'); el.className = `list-toast${error ? ' error' : ''}`;
+  el.setAttribute('role', 'status');
+  const text = document.createElement('span'); text.textContent = message; el.appendChild(text);
+  if (undo) {
+    const action = button('Undo', async () => { action.disabled = true; try { await undo(); toast('Added words were undone.'); } catch (e) { toast(`Undo failed: ${e.message}`, true); } });
+    el.appendChild(action);
+  }
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), undo ? 7000 : 3800);
+}
+
+function downloadJson(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob); const a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function shareList(list) {
+  const data = await exportWordListShare(list.id);
+  const file = new File([JSON.stringify(data, null, 2)], `${list.name.replace(/[^\p{L}\p{N}-]+/gu, '-')}.json`, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) await navigator.share({ title: list.name, files: [file] });
+  else downloadJson(file.name, data);
+}
+
+function baseCard(title) {
+  const el = document.createElement('section'); el.className = 'card';
+  const h2 = document.createElement('h2'); h2.textContent = title; el.appendChild(h2); return el;
+}
+
+function makeInput(labelText, value = '', opts = {}) {
+  const wrap = document.createElement('div'); wrap.className = 'field';
+  const label = document.createElement('label'); label.textContent = labelText;
+  const input = opts.multiline ? document.createElement('textarea') : document.createElement('input');
+  input.className = opts.multiline ? 'textarea' : 'input'; input.value = value || '';
+  if (opts.placeholder) input.placeholder = opts.placeholder;
+  if (opts.rtl) input.dir = 'rtl';
+  wrap.append(label, input); return { wrap, input };
+}
+
+function normalizeItems(items) {
+  return items.map((item, index) => {
+    const parsed = splitArticle(item.lemma, item.article);
+    return { ...item, lemma: parsed.lemma, article: parsed.article || null, order: index };
+  }).filter((item) => item.lemma);
+}
+
+export async function renderLists(container) {
+  const rerender = () => renderLists(container);
+  container.innerHTML = '';
+  if (state.listId !== null) {
+    const list = (await getAllWordLists()).find((entry) => entry.id === state.listId);
+    if (!list) { state.listId = null; return rerender(); }
+    await renderListDetail(container, list, rerender);
+    return;
+  }
+
+  const lists = await getAllWordLists();
+  const cards = await getAllCards();
+  renderLevelLibrary(container, lists, cards, rerender);
+
+  const header = document.createElement('div'); header.className = 'row-between list-header';
+  const title = document.createElement('h2'); title.textContent = 'My Lists'; title.style.margin = '0';
+  header.append(title, button(state.createOpen ? 'Close' : '+ Create list', () => { state.createOpen = !state.createOpen; state.parsed = null; rerender(); }, 'btn btn-primary'));
+  container.appendChild(header);
+  if (state.createOpen) renderCreateForm(container, rerender);
+
+  const regularLists = lists.filter((list) => !LEVELS.some((entry) => entry.level === list.level));
+  if (!regularLists.length) {
+    const empty = baseCard('👾 Your word lists'); const p = document.createElement('p'); p.className = 'empty-state';
+    p.textContent = 'Create a personal list or import a Goethe level list above.'; empty.appendChild(p); container.appendChild(empty);
+  }
+  for (const list of regularLists) {
+    const items = await getWordListItems(list.id);
+    const added = items.filter((item) => isWordInDeck(item, cards)).length;
+    const card = document.createElement('section'); card.className = 'card list-summary';
+    const top = document.createElement('div'); top.className = 'row-between';
+    const name = document.createElement('button'); name.type = 'button'; name.className = 'list-title-link'; name.textContent = list.name;
+    name.onclick = () => { state.listId = list.id; state.search = ''; state.statusFilter = 'all'; state.topicFilter = 'all'; state.page = 1; state.multi = false; state.selected.clear(); rerender(); };
+    const progress = document.createElement('span'); progress.className = 'badge'; progress.textContent = `${added} / ${items.length} added`;
+    top.append(name, progress); card.append(top);
+    const source = document.createElement('p'); source.className = 'muted list-source'; source.textContent = `${list.source || 'No source'} · ${items.length} words`; card.appendChild(source);
+    const actions = document.createElement('div'); actions.className = 'list-actions';
+    actions.append(button('Open list', () => { state.listId = list.id; state.search = ''; state.statusFilter = 'all'; state.topicFilter = 'all'; state.page = 1; state.multi = false; state.selected.clear(); rerender(); }), button('Edit', () => { state.listId = list.id; state.editingList = true; rerender(); }), button('Share list', async () => { try { await shareList(list); toast('List exported.'); } catch (e) { toast(e.message, true); } }));
+    actions.append(button('Delete', () => { state.confirm = { kind: 'delete-list', list }; rerender(); }, 'btn btn-danger btn-sm'));
+    card.appendChild(actions);
+    if (state.confirm?.kind === 'delete-list' && state.confirm.list.id === list.id) {
+      const confirm = document.createElement('div'); confirm.className = 'list-confirm';
+      confirm.append(document.createTextNode(`Delete “${list.name}” and its list items? Added cards stay in Words.`), button('Confirm delete', async () => { await deleteWordList(list.id); state.confirm = null; toast('List deleted.'); rerender(); }, 'btn btn-danger btn-sm'), button('Cancel', () => { state.confirm = null; rerender(); }));
+      card.appendChild(confirm);
+    }
+    container.appendChild(card);
+  }
+}
+
+function renderLevelLibrary(container, lists, cards, rerender) {
+  const section = document.createElement('section'); section.className = 'level-library';
+  const heading = document.createElement('h2'); heading.textContent = 'Goethe Level Lists'; section.appendChild(heading);
+  const grid = document.createElement('div'); grid.className = 'level-grid';
+  for (const config of LEVELS) {
+    const list = lists.find((entry) => entry.level === config.level);
+    const card = document.createElement('article'); card.className = 'card level-card';
+    const name = document.createElement('h3'); name.textContent = list?.name || config.name;
+    const levelLabel = document.createElement('span'); levelLabel.className = 'level-label'; levelLabel.textContent = config.level;
+    const titleRow = document.createElement('div'); titleRow.className = 'row-between'; titleRow.append(name, levelLabel); card.appendChild(titleRow);
+    const summary = document.createElement('p'); summary.className = 'muted';
+    const progress = document.createElement('progress'); progress.className = 'level-progress'; progress.max = Math.max(1, list?.itemCount || 1); progress.value = 0;
+    const counts = document.createElement('div'); counts.className = 'level-progress-row';
+    const status = document.createElement('span'); status.className = 'muted';
+    const action = document.createElement('div'); action.className = 'level-card-actions';
+    if (list) {
+      getWordListItems(list.id).then((listItems) => {
+        const added = listItems.filter((item) => isWordInDeck(item, cards)).length;
+        progress.max = Math.max(1, listItems.length); progress.value = added;
+        summary.textContent = `${listItems.length.toLocaleString()} words · ${list.source || 'Goethe-Institut'}`;
+        status.textContent = `${added.toLocaleString()} / ${listItems.length.toLocaleString()} added`;
+      });
+      action.append(button('Open list', () => { state.listId = list.id; state.search = ''; state.statusFilter = 'all'; state.topicFilter = 'all'; state.page = 1; rerender(); }, 'btn btn-primary'));
+    } else {
+      summary.textContent = 'Not imported yet'; status.textContent = 'Import the official JSON list';
+    }
+    counts.append(progress, status); card.append(summary, counts);
+
+    const picker = document.createElement('input'); picker.type = 'file'; picker.accept = '.json,application/json'; picker.hidden = true;
+    const importButton = button(list ? 'Replace list…' : 'Import list', () => picker.click(), list ? 'btn' : 'btn btn-primary');
+    picker.onchange = async () => {
+      const file = picker.files?.[0]; if (!file) return;
+      picker.value = '';
+      try {
+        const data = JSON.parse(await file.text());
+        if (String(data.level || '').toUpperCase() !== config.level) throw new Error(`This file is not a ${config.level} list.`);
+        const parsedItems = normalizeItems(parseWordListText(JSON.stringify(data)));
+        if (!parsedItems.length) throw new Error('The file contains no list entries.');
+        if (parsedItems.length > 20000) throw new Error('This list is larger than the supported 20,000 entries.');
+        const payload = { level: config.level, name: data.name || config.name, source: data.source || 'Goethe-Institut', items: parsedItems };
+        if (list) { state.pendingLevelImport = { ...payload, listId: list.id }; rerender(); }
+        else {
+          await createWordList(payload.name, payload.source, payload.items, { level: payload.level });
+          toast(`${payload.items.length} ${config.level} words imported.`); rerender();
+        }
+      } catch (error) { toast(`Import failed: ${error.message}`, true); }
+    };
+    action.append(importButton, picker); card.appendChild(action);
+    const pending = state.pendingLevelImport;
+    if (pending?.level === config.level && list?.id === pending.listId) {
+      const confirm = document.createElement('div'); confirm.className = 'list-confirm level-replace-confirm';
+      const msg = document.createElement('p'); msg.textContent = `Replace ${list.itemCount || 'current'} list items with ${pending.items.length} imported entries? Cards already in Words will not be changed.`;
+      confirm.append(msg,
+        button('Replace list items', async () => {
+          try {
+            await replaceWordListItems(list.id, pending.name, pending.source, pending.items, { level: pending.level });
+            state.pendingLevelImport = null; toast(`${pending.items.length} ${pending.level} entries replaced.`); rerender();
+          } catch (error) { toast(`Replace failed: ${error.message}`, true); }
+        }, 'btn btn-primary'),
+        button('Cancel', () => { state.pendingLevelImport = null; rerender(); }));
+      card.appendChild(confirm);
+    }
+    grid.appendChild(card);
+  }
+  section.appendChild(grid);
+  const mascot = document.createElement('p'); mascot.className = 'level-mascot'; mascot.textContent = lists.some((list) => LEVELS.some((entry) => entry.level === list.level)) ? '👾 Keep your learning streak going!' : '👾 Import a Goethe list to get started.';
+  section.appendChild(mascot);
+  container.appendChild(section);
+}
+
+function renderCreateForm(container, rerender) {
+  const card = baseCard(state.editingList ? 'Edit list details' : 'Create a word list');
+  const name = makeInput('List name', '', { placeholder: 'e.g. Menschen A1.1' });
+  const source = makeInput('Source', '', { placeholder: 'Book, course, or other source' });
+  const text = makeInput('Paste entries (one word per line)', '', { multiline: true, placeholder: 'das Haus, Häuser, خانه\ngehen - رفتن' });
+  let importMetadata = {};
+  text.input.rows = 7;
+  card.append(name.wrap, source.wrap, text.wrap);
+  const importLabel = document.createElement('label'); importLabel.className = 'btn list-import-label'; importLabel.textContent = 'Import CSV / JSON';
+  const fileInput = document.createElement('input'); fileInput.type = 'file'; fileInput.accept = '.csv,.json,text/csv,application/json'; fileInput.hidden = true;
+  fileInput.onchange = async () => {
+    const file = fileInput.files?.[0]; if (!file) return;
+    try {
+      text.input.value = await file.text();
+      if (file.name.toLowerCase().endsWith('.json')) {
+        const shared = JSON.parse(text.input.value);
+        if (shared.name) name.input.value = shared.name;
+        if (shared.source) source.input.value = shared.source;
+        importMetadata = { level: shared.level || null };
+      }
+      state.parsed = normalizeItems(parseWordListText(text.input.value)); renderPreview();
+    } catch (e) { toast(e.message, true); }
+  };
+  importLabel.appendChild(fileInput); card.appendChild(importLabel);
+  const preview = document.createElement('div'); card.appendChild(preview);
+  function renderPreview() {
+    preview.innerHTML = '';
+    if (!state.parsed) return;
+    const p = document.createElement('p'); p.className = 'banner banner-success'; p.textContent = `Preview: ${state.parsed.length} entries. First entries: ${state.parsed.slice(0, 8).map((x) => `${x.article ? `${x.article} ` : ''}${x.lemma}`).join(', ')}`;
+    preview.appendChild(p);
+  }
+  text.input.addEventListener('input', () => { state.parsed = null; });
+  card.appendChild(button('Preview entries', () => {
+    try {
+      const lines = text.input.value.trim().split(/\r?\n/).filter((line) => line.trim());
+      if (lines.length > 2000) throw new Error('A list can contain at most 2000 lines.');
+      state.parsed = normalizeItems(parseWordListText(text.input.value));
+      renderPreview();
+    } catch (e) { toast(e.message, true); }
+  }, 'btn'));
+  const save = button('Save list', async () => {
+    try {
+      if (!name.input.value.trim()) throw new Error('Please enter a list name.');
+      if (!state.parsed) { state.parsed = normalizeItems(parseWordListText(text.input.value)); renderPreview(); }
+      const savedCount = state.parsed.length;
+      await createWordList(name.input.value, source.input.value, state.parsed, importMetadata);
+      state.createOpen = false; state.parsed = null; toast(`${savedCount} words saved.`); rerender();
+    } catch (e) { toast(e.message, true); }
+  }, 'btn btn-primary');
+  save.style.width = '100%'; card.appendChild(save); container.appendChild(card);
+  renderPreview();
+}
+
+async function renderListDetail(container, list, rerender) {
+  const items = await getWordListItems(list.id); const cards = await getAllCards();
+  const addedIds = new Set(items.filter((item) => isWordInDeck(item, cards)).map((item) => item.id));
+  const top = document.createElement('div'); top.className = 'row-between list-header';
+  top.append(button('← Lists', () => { state.listId = null; state.editingList = false; state.confirm = null; rerender(); }), document.createElement('span'));
+  container.appendChild(top);
+
+  if (state.editingList) {
+    const edit = baseCard('Edit list'); const name = makeInput('List name', list.name); const source = makeInput('Source', list.source);
+    const save = button('Save changes', async () => { if (!name.input.value.trim()) { toast('List name is required.', true); return; } await updateWordList(list.id, { name: name.input.value, source: source.input.value }); state.editingList = false; toast('List updated.'); rerender(); }, 'btn btn-primary');
+    edit.append(name.wrap, source.wrap, save, button('Cancel', () => { state.editingList = false; rerender(); })); container.appendChild(edit);
+  }
+
+  const header = baseCard(list.name);
+  const info = document.createElement('p'); info.className = 'muted'; info.textContent = `${list.source || 'No source'} · ${addedIds.size.toLocaleString()} / ${items.length.toLocaleString()} added`;
+  const progress = document.createElement('progress'); progress.className = 'level-progress'; progress.max = Math.max(1, items.length); progress.value = addedIds.size;
+  header.append(info, progress);
+  const actions = document.createElement('div'); actions.className = 'list-actions';
+  actions.append(button(state.multi ? 'Done selecting' : 'Select words', () => { state.multi = !state.multi; state.selected.clear(); rerender(); }),
+    button('Add next 20 words', () => {
+      const pending = items.filter((item) => !addedIds.has(item.id)).slice(0, 20);
+      if (!pending.length) { toast('All words are already in your deck.'); return; }
+      state.confirm = { kind: 'add', title: 'next 20 words', itemIds: pending.map((item) => item.id), count: pending.length }; rerender();
+    }, 'btn btn-primary'),
+    button('Add all not yet added', () => {
+      const pending = items.filter((item) => !addedIds.has(item.id));
+      if (!pending.length) { toast('All words are already in your deck.'); return; }
+      state.confirm = { kind: 'add', title: 'all words not yet added', itemIds: pending.map((item) => item.id), count: pending.length }; rerender();
+    }));
+  actions.append(button('Edit list', () => { state.editingList = true; rerender(); }), button('Share list', async () => { try { await shareList(list); toast('List exported.'); } catch (e) { toast(e.message, true); } }));
+  header.appendChild(actions);
+  let selectedButton = null;
+  if (state.multi) {
+    selectedButton = button(`Add selected (${state.selected.size})`, () => {
+      const ids = [...state.selected].filter((id) => !addedIds.has(id));
+      if (!ids.length) { toast('Select words that are not already added.', true); return; }
+      state.confirm = { kind: 'add', title: 'selected words', itemIds: ids, count: ids.length }; rerender();
+    }, 'btn btn-primary');
+    header.appendChild(selectedButton);
+  }
+  if (state.confirm?.kind === 'add') {
+    const confirm = document.createElement('div'); confirm.className = 'list-confirm';
+    const msg = document.createElement('p'); msg.textContent = `Add ${state.confirm.count.toLocaleString()} ${state.confirm.title} to Words? Existing cards will be skipped.`;
+    confirm.append(msg, button('Confirm add', async () => { const ids = state.confirm.itemIds; state.confirm = null; await addItems(ids, list, items, cards, rerender); }, 'btn btn-primary'), button('Cancel', () => { state.confirm = null; rerender(); })); header.appendChild(confirm);
+  }
+  container.appendChild(header);
+
+  const tools = document.createElement('div'); tools.className = 'list-tools';
+  const search = document.createElement('input'); search.className = 'input'; search.type = 'search'; search.placeholder = 'Search this list'; search.value = state.search;
+  search.oninput = () => { state.search = search.value; state.page = 1; renderRows(); };
+  const filter = document.createElement('select'); filter.className = 'select';
+  [['all', 'All words'], ['not-added', 'Not added yet'], ['added', 'Already added']].forEach(([value, label]) => {
+    const option = document.createElement('option'); option.value = value; option.textContent = label; option.selected = state.statusFilter === value; filter.appendChild(option);
+  });
+  filter.onchange = () => { state.statusFilter = filter.value; state.page = 1; renderRows(); };
+  const topics = [...new Set(items.map((item) => item.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  tools.append(search, filter);
+  if (topics.length) {
+    const topicSelect = document.createElement('select'); topicSelect.className = 'select';
+    [['all', 'All topics'], ...topics.map((topic) => [topic, topic])].forEach(([value, label]) => {
+      const option = document.createElement('option'); option.value = value; option.textContent = label; option.selected = state.topicFilter === value; topicSelect.appendChild(option);
+    });
+    topicSelect.onchange = () => { state.topicFilter = topicSelect.value; state.page = 1; renderRows(); };
+    tools.appendChild(topicSelect);
+  }
+  container.appendChild(tools);
+  const rows = document.createElement('section'); rows.className = 'card list-items-scroll'; container.appendChild(rows);
+
+  function renderRows() {
+    rows.innerHTML = '';
+    const term = state.search.toLocaleLowerCase();
+    const visible = items.filter((item) => {
+      const isAdded = addedIds.has(item.id);
+      if (state.statusFilter === 'not-added' && isAdded) return false;
+      if (state.statusFilter === 'added' && !isAdded) return false;
+      if (state.topicFilter !== 'all' && item.topic !== state.topicFilter) return false;
+      const combined = `${item.lemma} ${item.article || ''} ${item.meaningFa || ''} ${item.meaningEn || ''} ${item.topic || ''}`.toLocaleLowerCase();
+      return !term || combined.includes(term);
+    });
+    if (!visible.length) {
+      const p = document.createElement('p'); p.className = 'empty-state';
+      p.textContent = addedIds.size === items.length ? '🥳 All list words are already in your deck!' : 'No matching words.';
+      rows.appendChild(p); return;
+    }
+    const shown = visible.slice(0, state.page * PAGE_SIZE);
+    for (const item of shown) {
+      const row = document.createElement('article'); row.className = 'list-word-row';
+      if (state.multi && !addedIds.has(item.id)) {
+        const select = document.createElement('input'); select.type = 'checkbox'; select.checked = state.selected.has(item.id); select.setAttribute('aria-label', `Select ${item.lemma}`);
+        select.onchange = () => { select.checked ? state.selected.add(item.id) : state.selected.delete(item.id); if (selectedButton) selectedButton.textContent = `Add selected (${state.selected.size})`; };
+        row.appendChild(select);
+      }
+      const text = document.createElement('div'); text.className = 'list-word-text';
+      const lemma = document.createElement('div'); lemma.className = 'word-lemma';
+      if (item.article) { const badge = document.createElement('span'); badge.className = `article-${item.article}`; badge.textContent = `${item.article} `; lemma.appendChild(badge); }
+      lemma.append(document.createTextNode(item.lemma)); text.appendChild(lemma);
+      if (item.meaningFa || item.meaningEn) { const meaning = document.createElement('div'); meaning.className = 'list-meaning'; meaning.dir = item.meaningFa ? 'rtl' : 'auto'; meaning.textContent = [item.meaningFa, item.meaningEn].filter(Boolean).join(' · '); text.appendChild(meaning); }
+      if (item.topic) { const topic = document.createElement('span'); topic.className = 'topic-chip'; topic.textContent = item.topic; text.appendChild(topic); }
+      const meta = [item.plural, item.example, item.notes].filter(Boolean).join(' · '); if (meta) { const note = document.createElement('div'); note.className = 'muted'; note.textContent = meta; text.appendChild(note); }
+      row.appendChild(text);
+      const rowActions = document.createElement('div'); rowActions.className = 'list-row-actions';
+      const speaker = button('🔊', () => { const result = speakGerman(item.lemma); if (!result.ok) toast(result.error, true); }, 'btn btn-sm speaker-btn'); speaker.setAttribute('aria-label', `Speak ${item.lemma}`); rowActions.appendChild(speaker);
+      if (addedIds.has(item.id)) { const check = document.createElement('span'); check.className = 'list-added'; check.textContent = '✓'; check.setAttribute('aria-label', 'Already in your deck'); rowActions.appendChild(check); }
+      else rowActions.appendChild(button('+', async () => { await addItems([item.id], list, items, cards, rerender); }, 'btn btn-primary list-add-btn'));
+      rowActions.append(button('Edit', () => { state.editingItem = state.editingItem === item.id ? null : item.id; rerender(); }));
+      rowActions.append(button('×', () => { state.confirm = { kind: 'delete-item', item }; rerender(); }, 'btn btn-sm'));
+      row.appendChild(rowActions);
+      if (state.editingItem === item.id) row.appendChild(renderItemEdit(item, list, rerender));
+      if (state.confirm?.kind === 'delete-item' && state.confirm.item.id === item.id) row.appendChild(button('Confirm remove', async () => { await deleteWordListItem(item.id, list.id); state.confirm = null; toast('Word removed from list.'); rerender(); }, 'btn btn-danger btn-sm'));
+      rows.appendChild(row);
+    }
+    if (shown.length < visible.length) {
+      rows.appendChild(button(`Show next ${Math.min(PAGE_SIZE, visible.length - shown.length)} words`, () => { state.page++; renderRows(); }, 'btn list-more-btn'));
+    }
+  }
+  renderRows();
+}
+
+function renderItemEdit(item, list, rerender) {
+  const wrap = document.createElement('div'); wrap.className = 'list-item-edit';
+  const lemma = document.createElement('input'); lemma.className = 'input'; lemma.value = item.lemma; lemma.setAttribute('aria-label', 'Lemma');
+  const fa = document.createElement('input'); fa.className = 'input'; fa.value = item.meaningFa || ''; fa.dir = 'rtl'; fa.placeholder = 'معنی فارسی';
+  const en = document.createElement('input'); en.className = 'input'; en.value = item.meaningEn || ''; en.placeholder = 'English meaning';
+  const save = button('Save', async () => { if (!lemma.value.trim()) { toast('Word is required.', true); return; } const entered = splitArticle(lemma.value); const parsed = { lemma: entered.lemma, article: entered.article || item.article }; await updateWordListItem(item.id, { lemma: parsed.lemma, article: parsed.article, meaningFa: fa.value || null, meaningEn: en.value || null }); state.editingItem = null; toast('Word updated.'); rerender(); }, 'btn btn-primary btn-sm');
+  wrap.append(lemma, fa, en, save); return wrap;
+}
+
+async function getEnrichment(lemma) {
+  const cached = await getDictCache(lemma);
+  if (cached?.data) return cached.data;
+  const mode = await getSetting('dictMode', 'online');
+  if (mode === 'offline' || !navigator.onLine) throw new Error('Dictionary offline');
+  const result = await lookupWord(lemma);
+  await setDictCache(lemma, result);
+  return result;
+}
+
+async function addItems(ids, list, items, initialCards, rerender) {
+  if (state.busy || !ids.length) { if (!ids.length) toast('Select at least one word.', true); return; }
+  state.busy = true;
+  let added = 0; let existed = 0; let failed = 0;
+  const deck = [...initialCards];
+  const addedRefs = [];
+  const level = list.level || `${list.name} ${list.source}`.match(/\b([ABC][12])(?:\.\d)?\b/i)?.[1]?.toUpperCase() || null;
+  try {
+    for (let index = 0; index < ids.length; index++) {
+      const item = items.find((entry) => entry.id === ids[index]);
+      if (!item) continue;
+      if (isWordInDeck(item, deck)) { existed++; continue; }
+      let enrichment = {};
+      let enrichmentFailed = false;
+      try { enrichment = await getEnrichment(item.lemma); } catch { failed++; enrichmentFailed = true; }
+      const article = item.article || enrichment.article || null;
+      const plural = item.plural || enrichment.plural || '';
+      const pos = item.pos || enrichment.pos || (article ? 'noun' : 'other');
+      const meaningFa = item.meaningFa || enrichment.meaningFa || '';
+      const meaningEn = item.meaningEn || enrichment.meaningEn || '';
+      const verbForms = enrichment.verbForms || null;
+      const missingData = enrichmentFailed || (pos === 'noun' && (!article || !plural)) || (!meaningFa && !meaningEn) || (pos === 'verb' && !verbForms);
+      const tags = [...new Set([level, list.name].filter(Boolean))];
+      if (missingData) tags.push('needs-review');
+      try {
+        const card = await addCard({
+          lemma: item.lemma, article, pos, plural, meaningFa, meaningEn,
+          examples: item.example ? [{ de: item.example }] : (enrichment.examples || []),
+          notes: [item.notes, item.topic ? `Topic: ${item.topic}` : null].filter(Boolean).join('\n'),
+          level, tags, verbForms,
+        });
+        deck.push(card); addedRefs.push({ itemId: item.id, cardId: card.id });
+        await updateWordListItem(item.id, { cardId: card.id }); added++;
+      } catch (error) {
+        if (error.code === 'DUPLICATE_LEMMA') existed++;
+        else throw error;
+      }
+      if ((index + 1) % 20 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    state.selected.clear(); state.multi = false;
+    const undo = addedRefs.length ? async () => {
+      const currentCards = await Promise.all(addedRefs.map((ref) => getCardById(ref.cardId)));
+      if (currentCards.some((card) => card && (card.srs?.state !== 'new' || card.srs?.reps > 0))) throw new Error('Some added words have already been reviewed; they were kept.');
+      for (const ref of addedRefs) {
+        if (await getCardById(ref.cardId)) await deleteCard(ref.cardId);
+        await updateWordListItem(ref.itemId, { cardId: null });
+      }
+      rerender();
+    } : null;
+    toast(`${added} words added, ${existed} already existed${failed ? `, ${failed} need review` : ''}.`, false, undo);
+  } catch (error) { toast(`Add failed: ${error.message}`, true); }
+  finally { state.busy = false; rerender(); }
+}

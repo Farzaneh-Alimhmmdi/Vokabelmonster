@@ -1,8 +1,8 @@
 # Vokabelmonster Handoff
 
-- **Project status**: Phase 7 complete (All 0–7 phases complete!)
+- **Project status**: Word List Library and Goethe level-list import UI implemented; DB remains v2 (no schema migration needed).
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **Last deployed APP_VERSION**: `1.0.0`
+- **App version in this branch**: `1.3.0`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases
@@ -25,7 +25,8 @@ All planned phases (0–7) are complete!
 - `css/app.css`: Mobile-first styles, light/dark mode CSS variables, safe-area insets.
 - `js/version.js`: Single source of truth for `APP_VERSION`.
 - `js/app.js`: Bootstrap, IndexedDB init, SW registration, hash router.
-- `js/db.js`: IndexedDB wrapper and schema v1 (`cards`, `reviewLog`, `settings`, `dictCache`).
+- `js/db.js`: IndexedDB wrapper and schema v2 (`cards`, `reviewLog`, `settings`, `dictCache`, `wordLists`, `wordListItems`, `snapshots`).
+- `js/ui/lists.js`, `js/word-lists.js`: imported-list library UI and pure parser/duplicate matching helpers.
 - `js/ui/search.js`: Search tab placeholder.
 - `js/ui/review.js`: Review tab placeholder.
 - `js/ui/words.js`: Words tab placeholder.
@@ -34,8 +35,10 @@ All planned phases (0–7) are complete!
 - `icons/*`: Monster placeholder PNGs (192, 512, maskable 512, apple-touch-icon 180).
 
 ## Data model & DB version
-- Current DB version: `1` (`vokabelmonster`)
-- Stores: `cards` (indexes: `lemmaNorm` unique, `srsDue`, `tags` multiEntry), `reviewLog` (indexes: `cardId`, `ts`), `settings`, `dictCache`.
+- Current DB version: `2` (`vokabelmonster`).
+- Stores: `cards` (indexes: `lemmaNorm` unique, `srsDue`, `tags` multiEntry), `reviewLog` (indexes: `cardId`, `ts`), `settings`, `dictCache`, `wordLists`, `wordListItems` (`listId` index), and `snapshots`.
+- DB v2 adds lists without altering card or SRS records. Migration takes an automatic one-time `before-db-v2` snapshot of the v1 stores inside the upgrade transaction.
+- List rows are stored separately from cards; list deletion never removes imported cards. Full JSON backup includes lists/items, and each list can be shared as JSON.
 
 ## External APIs
 - `de.wiktionary.org/w/api.php` (`origin=*`): German noun article/plural, POS, verb forms, examples.
@@ -94,3 +97,19 @@ All phases complete! Merge to `main` and enjoy Vokabelmonster v1.0.1.
    - Robust CSV parser in `js/csv.js` (quoted fields, `;`/`,`/tab delimiters, optional header) with node tests.
 3. **Bulk Add** ("Add many words" screen):
    - Textarea (one entry per line) with optional dictionary enrichment.
+
+## FEATURE: WORD LIST LIBRARY (implemented on this branch)
+- New **Lists** tab: create a named/sourced list from pasted one-entry-per-line text or CSV/JSON, preview before save, maximum 2,000 items, and chunked IndexedDB writes.
+- List details support in-memory search, “not added yet” filtering, single-word add, multi-select/add-selected, add-all confirmation, inline item edits, list edits/deletion, and JSON share/export/import.
+- List items are separate from cards. Adding creates a fresh `new` SRS card, adds list and inferred A1–C2 source/name tags, enriches missing fields through the dictionary cache/online adapter, and tags enrichment failures `needs-review`. Existing cards are not overwritten; duplicates are detected by normalized lemma with article-aware noun matching.
+- Full backup JSON now contains `wordLists` and `wordListItems`; import restores them and makes a pre-import automatic snapshot. The migration also preserves v1 data in `snapshots` before adding v2 stores.
+- Tests: `node --test tests/*.test.mjs` (CSV, SRS, morphology, line parsing, and duplicate matching).
+- iPhone smoke test: install/update the Home Screen app, create a 30-line list, add words individually and via multi-select, close/reopen and confirm marks/progress persist, then export/import a full backup.
+
+## FEATURE: GOETHE LEVEL LISTS & LOCAL PDF CONVERTER
+- Lists displays Goethe A1/A2/B1 level cards with import/replace, word totals and deck progress. The JSON file format is `{name, source, level, words:[{lemma, article?, plural?, pos?, example?, topic?}]}`. Re-import confirms replacement of list items only; existing cards remain untouched.
+- Large level lists are stored in 100-item chunks, rendered 50 rows at a time, and can be added in batches of 20. Detail views include search, added/not-added/topic filters, TTS, multi-select and undo toast. Cards receive fresh SRS and level/list tags; missing data is tagged `needs-review`.
+- Dev-only converter: `tools/pdf-to-list.mjs`; parser tests: `tests/goethe-list-parser.test.mjs`. It uses Poppler's `pdftotext -layout` executable (macOS: `brew install poppler`; Debian/Ubuntu: `sudo apt install poppler-utils`), not a deployed-app dependency.
+- First inspect: `node tools/pdf-to-list.mjs /path/to/Goethe-A1.pdf A1 --inspect` prints 30 raw extracted lines and exits before parsing. After approving the sample, convert with `node tools/pdf-to-list.mjs /path/to/Goethe-A1.pdf A1 imports/goethe-a1.json`. Conversion reports entry/POS/article/failure counts and 30 random parsed entries, stops above 3% parse failures, and only writes beneath ignored `imports/`. It deliberately retains ambiguous umlaut plural notation as a note instead of guessing.
+- No Goethe PDF was present in the repository/workspace during this implementation, so no vocabulary JSON was generated or verified against an official PDF. Request the source PDFs and inspect their 30-line extraction before accepting a conversion.
+- No DB version bump was needed: IndexedDB records are schemaless and the added `level`, `pos`, `topic`, and notes values are additive fields. Existing card/SRS records are untouched.

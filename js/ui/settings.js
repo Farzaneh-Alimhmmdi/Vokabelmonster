@@ -15,6 +15,7 @@ import {
   importFullBackup,
 } from '../db.js';
 import { cardsToCsv, parseCsvToCards } from '../csv.js';
+import { getLastDictDebug } from '../dictionary.js';
 
 let settingsBanner = null;
 let pendingImport = null; // { mode: 'backup'|'cards', data, newCount, existingCount }
@@ -388,7 +389,7 @@ export async function renderSettings(container) {
         pendingImport = null;
         settingsBanner = {
           type: 'success',
-          text: `Imported: ${res.added} added, ${res.skipped} skipped.`,
+          text: `Imported: ${res.added} words added, ${res.skipped} skipped${res.listsAdded ? `, ${res.listsAdded} lists restored` : ''}.`,
         };
         rerender();
       } catch (err) {
