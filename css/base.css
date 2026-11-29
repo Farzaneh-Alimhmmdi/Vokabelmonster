@@ -1,0 +1,203 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--bg-grad) no-repeat, var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  line-height: 1.45;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+[dir="rtl"],
+.persian-text {
+  font-family: "Vazirmatn", var(--font), sans-serif;
+  line-height: 1.7;
+  text-align: right;
+}
+
+input,
+textarea,
+select,
+button {
+  font: inherit;
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding-top: env(safe-area-inset-top, 0px);
+  background: transparent;
+  border-bottom: var(--border-width) solid transparent;
+}
+
+.app-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, var(--content-max));
+  min-height: var(--header-expanded-height);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-5) var(--space-2);
+}
+
+.app-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  transition: font-size var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+
+.app-title img {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  border-radius: var(--radius-sm);
+}
+
+.app-header.is-collapsed {
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  border-bottom-color: var(--border);
+  -webkit-backdrop-filter: blur(var(--header-blur));
+  backdrop-filter: blur(var(--header-blur));
+}
+
+.app-header.is-collapsed .app-header-inner {
+  height: var(--header-height);
+  min-height: var(--header-height);
+  justify-content: center;
+  padding: 0 var(--space-5);
+}
+
+.app-header.is-collapsed .app-title {
+  font-size: var(--fs-md);
+  letter-spacing: 0;
+}
+
+.app-header.is-collapsed .app-title img,
+.app-header.is-collapsed #network-status {
+  display: none;
+}
+
+.app-main {
+  width: min(100%, var(--content-max));
+  margin: 0 auto;
+  padding: 0 var(--space-4) calc(var(--tab-height) + env(safe-area-inset-bottom, 0px) + var(--space-7));
+}
+
+.tab-bar {
+  position: fixed;
+  z-index: 50;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-2-5));
+  height: var(--tab-height);
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-tabbar);
+  box-shadow: var(--shadow-lg);
+}
+
+.tab-bar-inner {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  height: 100%;
+  padding: var(--space-1);
+}
+
+.tab-link {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: var(--tab-item-height);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-half);
+  border-radius: var(--radius-tab);
+  color: var(--text-muted);
+  font-size: var(--tab-label-size);
+  font-weight: 600;
+  line-height: 1.15;
+  text-decoration: none;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+
+.tab-label {
+  white-space: nowrap;
+}
+
+.tab-link.active {
+  background: var(--primary-tint);
+  color: var(--primary);
+  animation: tab-activate 200ms var(--ease) both;
+}
+
+.tab-icon {
+  width: var(--tab-icon-size);
+  height: var(--tab-icon-size);
+  flex: 0 0 var(--tab-icon-size);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tab-link.active .tab-icon {
+  stroke-width: 2.2;
+}
+
+.review-due-dot {
+  position: absolute;
+  top: var(--space-1);
+  right: calc(50% - var(--space-5));
+  width: var(--due-dot-size);
+  height: var(--due-dot-size);
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+}
+
+.review-due-dot[hidden] {
+  display: none;
+}
+
+@keyframes tab-activate {
+  from { transform: scale(.9); }
+  to { transform: scale(1); }
+}
+
+@media (max-width: 360px) {
+  .settings-label-full { display: none; }
+  .settings-label-short { display: inline; }
+}
+
+@media (min-width: 361px) {
+  .settings-label-short { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+  .tab-link.active { opacity: 1; }
+}

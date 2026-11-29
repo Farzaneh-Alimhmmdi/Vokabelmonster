@@ -2,7 +2,7 @@
 
 - **Project status**: Word List Library and Goethe level-list import UI implemented; DB remains v2 (no schema migration needed).
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **App version in this branch**: `1.3.0`
+- **App version in this branch**: `1.4.0`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases
@@ -113,3 +113,9 @@ All phases complete! Merge to `main` and enjoy Vokabelmonster v1.0.1.
 - First inspect: `node tools/pdf-to-list.mjs /path/to/Goethe-A1.pdf A1 --inspect` prints 30 raw extracted lines and exits before parsing. After approving the sample, convert with `node tools/pdf-to-list.mjs /path/to/Goethe-A1.pdf A1 imports/goethe-a1.json`. Conversion reports entry/POS/article/failure counts and 30 random parsed entries, stops above 3% parse failures, and only writes beneath ignored `imports/`. It deliberately retains ambiguous umlaut plural notation as a note instead of guessing.
 - No Goethe PDF was present in the repository/workspace during this implementation, so no vocabulary JSON was generated or verified against an official PDF. Request the source PDFs and inspect their 30-line extraction before accepting a conversion.
 - No DB version bump was needed: IndexedDB records are schemaless and the added `level`, `pos`, `topic`, and notes values are additive fields. Existing card/SRS records are untouched.
+
+## UI REDESIGN — STAGE 1 COMPLETE
+- Replaced the edge-to-edge navigation with the floating six-tab pill in the agreed order: Search, Review, Words, Lists, Stats, Settings. Preserved every route and existing screen behavior; added `aria-current`, inline SVG icons, a due-review dot, and a scroll-collapsing sticky app header.
+- Added tokenized light/dark styling in `css/tokens.css`, `css/base.css`, `css/components.css`, and screen styles under `css/screens/`; `css/app.css` imports tokens first. No new network font or UI dependency.
+- APP_VERSION and service-worker cache version are `1.4.0`. All new CSS assets are precached. DB/SRS schemas and data were not changed by this visual stage.
+- Backlog: consider merging Lists into Words in a later, explicitly approved behavior/navigation task; keep the Lists route and tab for now.
