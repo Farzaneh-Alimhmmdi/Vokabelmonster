@@ -1,0 +1,38 @@
+.stats-screen { position: relative; }
+.stats-summary { overflow: hidden; border-top: var(--space-1) solid var(--primary); }
+.stats-summary-row { flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.stats-summary-copy { min-width: 0; flex: 1 1 var(--level-card-min-width); }
+.stats-card-title { margin-bottom: var(--space-3); font-size: var(--fs-lg); }
+.stats-streak { margin: 0 0 var(--space-2); color: var(--primary); font-size: var(--fs-md); font-weight: 700; }
+.stats-total { margin: 0; }
+.stats-progress-wrap { display: grid; flex: 0 0 auto; justify-items: center; gap: var(--space-1); }
+.stats-progress-ring { display: block; width: var(--stats-ring-size); height: var(--stats-ring-size); }
+.stats-goal-label { color: var(--text-muted); font-size: var(--fs-xs); text-align: center; }
+.stats-state-card .stats-card-title,
+.stats-difficult-card .stats-card-title { margin-bottom: var(--space-2); }
+.stats-state-row { min-height: var(--control-height); }
+.stats-state-label { display: inline-flex; align-items: center; gap: var(--space-2); }
+.stats-state-label::before { width: var(--due-dot-size); height: var(--due-dot-size); border-radius: var(--radius-circle); background: var(--text-muted); content: ""; }
+.stats-state-label.state-new::before { background: var(--info); }
+.stats-state-label.state-learning::before { background: var(--warning); }
+.stats-state-label.state-review::before { background: var(--success); }
+.stats-state-count { min-width: var(--tap-target); justify-content: center; }
+.stats-chart-card { overflow: hidden; }
+.stats-chart { display: block; width: 100%; height: auto; max-height: var(--stats-chart-height); overflow: visible; }
+.stats-difficult-row { gap: var(--space-3); }
+.stats-difficult-lemma { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.stats-lapse-count { flex: 0 0 auto; }
+.stats-error-card { padding: var(--space-4); }
+
+@media (max-width: 380px) {
+  .stats-summary { padding: var(--space-4); }
+  .stats-summary-copy { flex-basis: 140px; }
+  .stats-summary-copy .stats-card-title { font-size: var(--fs-md); }
+  .stats-progress-wrap { margin-inline-start: auto; }
+  .stats-difficult-row { align-items: flex-start; }
+}
+@media (min-width: 600px) {
+  .stats-screen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .stats-summary, .stats-chart-card { grid-column: 1 / -1; }
+  .stats-screen > .card { margin-bottom: 0; }
+}

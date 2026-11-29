@@ -86,6 +86,7 @@ function getDistractors(card, allCards, count = 3) {
 }
 
 export async function renderReview(container) {
+  container.classList.add('review-screen');
   if (!reviewState.loaded) {
     await loadQueue();
   }
@@ -95,7 +96,7 @@ export async function renderReview(container) {
 
   if (reviewState.error) {
     const errCard = document.createElement('section');
-    errCard.className = 'card';
+    errCard.className = 'card review-error-card';
     const b = document.createElement('div');
     b.className = 'banner banner-error';
     b.textContent = reviewState.error;
@@ -106,16 +107,14 @@ export async function renderReview(container) {
 
   // Top bar
   const topBar = document.createElement('div');
-  topBar.className = 'row-between';
-  topBar.style.marginBottom = '10px';
+  topBar.className = 'row-between review-toolbar';
 
   const countBadge = document.createElement('span');
-  countBadge.className = 'badge';
+  countBadge.className = 'badge review-count';
   countBadge.textContent = `Remaining: ${reviewState.queue.length} · Done: ${reviewState.reviewedCount}`;
 
   const btnGroup = document.createElement('div');
-  btnGroup.style.display = 'flex';
-  btnGroup.style.gap = '8px';
+  btnGroup.className = 'review-toolbar-actions';
 
   if (reviewState.lastAction) {
     const undoBtn = document.createElement('button');
@@ -158,28 +157,24 @@ export async function renderReview(container) {
   // Monster mascot status
   const isHungry = reviewState.queue.length > 0;
   const monsterBar = document.createElement('div');
-  monsterBar.className = 'card';
-  monsterBar.style.display = 'flex';
-  monsterBar.style.alignItems = 'center';
-  monsterBar.style.gap = '12px';
-  monsterBar.style.padding = '10px 14px';
+  monsterBar.className = 'card review-mascot';
 
   const monsterEmoji = document.createElement('span');
-  monsterEmoji.style.fontSize = '28px';
+  monsterEmoji.className = 'review-mascot-emoji';
   monsterEmoji.textContent = isHungry ? '👾' : '🥳';
 
   const monsterText = document.createElement('div');
+  monsterText.className = 'review-mascot-copy';
   const deMsg = document.createElement('div');
-  deMsg.style.fontWeight = '600';
-  deMsg.style.fontSize = '14px';
+  deMsg.className = 'review-mascot-de';
   deMsg.textContent = isHungry
     ? 'Ich habe Hunger! Gib mir Wörter!'
     : 'Super gemacht! Ich bin satt!';
 
   const faMsg = document.createElement('div');
-  faMsg.className = 'muted';
+  faMsg.className = 'muted review-mascot-fa';
   faMsg.dir = 'rtl';
-  faMsg.style.fontSize = '13px';
+
   faMsg.textContent = isHungry
     ? 'گرسنه‌ام! بهم کلمه بده!'
     : 'آفرین! امروز سیر شدم!';
@@ -190,8 +185,7 @@ export async function renderReview(container) {
 
   // Mode selector
   const modesRow = document.createElement('div');
-  modesRow.className = 'chips-row';
-  modesRow.style.marginBottom = '12px';
+  modesRow.className = 'chips-row review-mode-row';
   for (const m of [
     { id: 'flashcard', label: 'Flashcard' },
     { id: 'type', label: 'Type' },
@@ -215,11 +209,11 @@ export async function renderReview(container) {
 
   if (reviewState.queue.length === 0) {
     const doneCard = document.createElement('section');
-    doneCard.className = 'card empty-state';
+    doneCard.className = 'card empty-state review-empty-state';
     const h2 = document.createElement('h2');
     h2.textContent = 'All caught up!';
     const p = document.createElement('p');
-    p.className = 'muted';
+    p.className = 'muted review-empty-copy';
     p.textContent =
       reviewState.reviewedCount > 0
         ? `Great job! You reviewed ${reviewState.reviewedCount} card(s) in this session.`
@@ -247,19 +241,17 @@ export async function renderReview(container) {
   }
 
   const flashcard = document.createElement('section');
-  flashcard.className = 'card';
-  flashcard.style.textAlign = 'center';
-  flashcard.style.padding = '22px 16px';
+  flashcard.className = 'card review-flashcard';
 
   const topCardRow = document.createElement('div');
-  topCardRow.className = 'row-between';
+  topCardRow.className = 'row-between review-card-top';
   const meta = document.createElement('span');
-  meta.className = 'muted';
+  meta.className = 'muted review-card-meta';
   meta.textContent = [card.pos, card.level].filter(Boolean).join(' · ');
 
   const speakBtn = document.createElement('button');
   speakBtn.type = 'button';
-  speakBtn.className = 'btn btn-sm';
+  speakBtn.className = 'btn btn-sm review-pronounce';
   speakBtn.setAttribute('aria-label', 'Pronounce word');
   speakBtn.textContent = '🔊';
   speakBtn.onclick = () =>
@@ -270,30 +262,28 @@ export async function renderReview(container) {
 
   if (effectiveMode === 'type' || effectiveMode === 'cloze') {
     const promptEl = document.createElement('div');
-    promptEl.style.margin = '16px 0';
+    promptEl.className = `review-prompt${effectiveMode === 'cloze' ? ' review-prompt-cloze' : ''}`;
     if (effectiveMode === 'cloze') {
       const ex = card.examples[0].de;
       const masked = ex.replace(new RegExp(card.lemma, 'i'), '______');
-      promptEl.style.fontSize = '18px';
+
       promptEl.textContent = masked;
     } else {
       promptEl.dir = card.meaningFa ? 'rtl' : 'ltr';
-      promptEl.style.fontSize = '20px';
-      promptEl.style.fontWeight = '600';
+      promptEl.classList.add('review-prompt-meaning');
       promptEl.textContent = card.meaningFa || card.meaningEn || '(No meaning)';
     }
     flashcard.appendChild(promptEl);
 
     if (reviewState.feedback) {
       const fb = document.createElement('div');
-      fb.className = `banner ${reviewState.feedback.correct ? 'banner-success' : 'banner-error'}`;
+      fb.className = `banner review-feedback ${reviewState.feedback.correct ? 'banner-success' : 'banner-error'}`;
       fb.textContent = reviewState.feedback.message;
       flashcard.appendChild(fb);
 
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
-      nextBtn.className = 'btn btn-primary';
-      nextBtn.style.width = '100%';
+      nextBtn.className = 'btn btn-primary review-primary-action';
       nextBtn.textContent = 'Continue';
       nextBtn.onclick = () =>
         applyRating(
@@ -305,18 +295,17 @@ export async function renderReview(container) {
     } else {
       const form = document.createElement('form');
       const input = document.createElement('input');
-      input.className = 'input';
+      input.className = 'input review-answer-input';
       input.placeholder = 'Type the German word...';
       input.autocomplete = 'off';
       input.autocapitalize = 'none';
 
       const checkBtn = document.createElement('button');
       checkBtn.type = 'submit';
-      checkBtn.className = 'btn btn-primary';
-      checkBtn.style.width = '100%';
-      checkBtn.style.marginTop = '10px';
+      checkBtn.className = 'btn btn-primary review-primary-action';
       checkBtn.textContent = 'Check';
 
+      form.className = 'review-answer-form';
       form.onsubmit = (e) => {
         e.preventDefault();
         const ans = input.value.trim().toLowerCase();
@@ -338,22 +327,19 @@ export async function renderReview(container) {
 
   if (effectiveMode === 'article') {
     const lemmaEl = document.createElement('div');
-    lemmaEl.style.fontSize = '28px';
-    lemmaEl.style.fontWeight = '700';
-    lemmaEl.style.margin = '16px 0';
+    lemmaEl.className = 'review-lemma-prompt';
     lemmaEl.textContent = card.lemma;
     flashcard.appendChild(lemmaEl);
 
     if (reviewState.feedback) {
       const fb = document.createElement('div');
-      fb.className = `banner ${reviewState.feedback.correct ? 'banner-success' : 'banner-error'}`;
+      fb.className = `banner review-feedback ${reviewState.feedback.correct ? 'banner-success' : 'banner-error'}`;
       fb.textContent = reviewState.feedback.message;
       flashcard.appendChild(fb);
 
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
-      nextBtn.className = 'btn btn-primary';
-      nextBtn.style.width = '100%';
+      nextBtn.className = 'btn btn-primary review-primary-action';
       nextBtn.textContent = 'Continue';
       nextBtn.onclick = () =>
         applyRating(
@@ -364,13 +350,11 @@ export async function renderReview(container) {
       flashcard.appendChild(nextBtn);
     } else {
       const row = document.createElement('div');
-      row.style.display = 'grid';
-      row.style.gridTemplateColumns = 'repeat(3, 1fr)';
-      row.style.gap = '10px';
+      row.className = 'review-article-options';
       for (const art of ['der', 'die', 'das']) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `btn article-${art}`;
+        b.className = `btn review-article-option article-${art}`;
         b.textContent = art;
         b.onclick = () => {
           const ok = art === card.article;
@@ -393,22 +377,19 @@ export async function renderReview(container) {
 
   if (effectiveMode === 'mc') {
     const lemmaEl = document.createElement('div');
-    lemmaEl.style.fontSize = '28px';
-    lemmaEl.style.fontWeight = '700';
-    lemmaEl.style.margin = '16px 0';
+    lemmaEl.className = 'review-lemma-prompt';
     lemmaEl.textContent = card.article ? `${card.article} ${card.lemma}` : card.lemma;
     flashcard.appendChild(lemmaEl);
 
     if (reviewState.feedback) {
       const fb = document.createElement('div');
-      fb.className = `banner ${reviewState.feedback.correct ? 'banner-success' : 'banner-error'}`;
+      fb.className = `banner review-feedback ${reviewState.feedback.correct ? 'banner-success' : 'banner-error'}`;
       fb.textContent = reviewState.feedback.message;
       flashcard.appendChild(fb);
 
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
-      nextBtn.className = 'btn btn-primary';
-      nextBtn.style.width = '100%';
+      nextBtn.className = 'btn btn-primary review-primary-action';
       nextBtn.textContent = 'Continue';
       nextBtn.onclick = () =>
         applyRating(
@@ -421,14 +402,12 @@ export async function renderReview(container) {
       const distractors = getDistractors(card, reviewState.allCards, 3);
       const options = [card, ...distractors].sort(() => Math.random() - 0.5);
       const optsWrap = document.createElement('div');
-      optsWrap.style.display = 'flex';
-      optsWrap.style.flexDirection = 'column';
-      optsWrap.style.gap = '8px';
+      optsWrap.className = 'review-options';
 
       for (const opt of options) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'btn';
+        b.className = 'btn review-option';
         b.dir = opt.meaningFa ? 'rtl' : 'ltr';
         b.textContent = opt.meaningFa || opt.meaningEn || opt.lemma;
         b.onclick = () => {
@@ -453,7 +432,7 @@ export async function renderReview(container) {
   const lemmaEl = document.createElement('div');
   lemmaEl.className = 'card-word';
   lemmaEl.lang = 'de';
-  lemmaEl.style.margin = '14px 0';
+
   if (card.article) {
     const art = document.createElement('span');
     art.className = `article article-${card.article}`;
@@ -468,9 +447,7 @@ export async function renderReview(container) {
   if (!reviewState.flipped) {
     const flipBtn = document.createElement('button');
     flipBtn.type = 'button';
-    flipBtn.className = 'btn btn-primary';
-    flipBtn.style.width = '100%';
-    flipBtn.style.marginTop = '12px';
+    flipBtn.className = 'btn btn-primary review-primary-action';
     flipBtn.textContent = 'Show Answer';
     flipBtn.onclick = () => {
       reviewState.flipped = true;
@@ -482,49 +459,42 @@ export async function renderReview(container) {
   }
 
   const divider = document.createElement('hr');
-  divider.style.border = 'none';
-  divider.style.borderTop = '1px solid var(--border)';
-  divider.style.margin = '14px 0';
+  divider.className = 'review-divider';
   flashcard.appendChild(divider);
 
   if (card.meaningFa) {
     const fa = document.createElement('div');
     fa.className = 'card-word-meaning-fa';
     fa.dir = 'rtl';
-    fa.style.fontSize = '20px';
-    fa.style.fontWeight = '600';
+
     fa.textContent = card.meaningFa;
     flashcard.appendChild(fa);
   }
 
   if (card.meaningEn) {
     const en = document.createElement('div');
-    en.className = 'muted';
-    en.style.marginTop = '4px';
+    en.className = 'muted review-detail review-detail-en';
     en.textContent = card.meaningEn;
     flashcard.appendChild(en);
   }
 
   if (card.plural) {
     const pl = document.createElement('div');
-    pl.className = 'muted';
-    pl.style.marginTop = '6px';
+    pl.className = 'muted review-detail';
     pl.textContent = `Plural: ${card.plural}`;
     flashcard.appendChild(pl);
   }
 
   if (card.examples && card.examples.length > 0) {
     const ex = document.createElement('div');
-    ex.className = 'muted';
-    ex.style.marginTop = '8px';
+    ex.className = 'muted review-detail review-detail-example';
     ex.textContent = `“${card.examples[0].de}”`;
     flashcard.appendChild(ex);
   }
 
   if (card.notes) {
     const notes = document.createElement('div');
-    notes.className = 'muted';
-    notes.style.marginTop = '6px';
+    notes.className = 'muted review-detail';
     notes.textContent = card.notes;
     flashcard.appendChild(notes);
   }
@@ -532,8 +502,7 @@ export async function renderReview(container) {
   container.appendChild(flashcard);
 
   const ratingsGrid = document.createElement('div');
-  ratingsGrid.className = 'grid-2';
-  ratingsGrid.style.marginTop = '12px';
+  ratingsGrid.className = 'grid-2 review-ratings';
 
   const buttons = [
     { label: 'Again', rating: RATING.AGAIN, cls: 'btn btn-danger' },
@@ -547,9 +516,7 @@ export async function renderReview(container) {
     const preview = schedule(card.srs, b.rating, now);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = b.cls;
-    btn.style.flexDirection = 'column';
-    btn.style.padding = '8px';
+    btn.className = `${b.cls} review-rating-button`;
     btn.textContent = `${b.label} (${formatInterval(preview.interval)})`;
     btn.onclick = () => applyRating(card, b.rating, rerender);
     ratingsGrid.appendChild(btn);

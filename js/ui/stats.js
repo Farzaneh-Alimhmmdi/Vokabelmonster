@@ -43,6 +43,9 @@ function createProgressRing(done, goal) {
   svg.setAttribute('width', '92');
   svg.setAttribute('height', '92');
   svg.setAttribute('viewBox', '0 0 92 92');
+  svg.classList.add('stats-progress-ring');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `${done} reviews completed toward today's goal of ${goal}`);
 
   const bg = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
   bg.setAttribute('cx', '46');
@@ -83,6 +86,9 @@ function createBarChart(buckets) {
   svg.setAttribute('width', '100%');
   svg.setAttribute('height', '110');
   svg.setAttribute('viewBox', '0 0 280 110');
+  svg.classList.add('stats-chart');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Reviews during the last seven days');
 
   buckets.forEach((b, idx) => {
     const x = idx * 40 + 10;
@@ -112,6 +118,7 @@ function createBarChart(buckets) {
 }
 
 export async function renderStats(container) {
+  container.classList.add('stats-screen');
   container.innerHTML = '';
 
   let cards = [];
@@ -125,7 +132,7 @@ export async function renderStats(container) {
     ]);
   } catch (err) {
     const errCard = document.createElement('section');
-    errCard.className = 'card';
+    errCard.className = 'card stats-error-card';
     const b = document.createElement('div');
     b.className = 'banner banner-error';
     b.textContent = `Failed to load stats: ${err.message}`;
@@ -140,22 +147,31 @@ export async function renderStats(container) {
 
   // Summary + Progress Ring
   const summaryCard = document.createElement('section');
-  summaryCard.className = 'card';
+  summaryCard.className = 'card stats-summary';
   const sumRow = document.createElement('div');
-  sumRow.className = 'row-between';
+  sumRow.className = 'row-between stats-summary-row';
 
   const left = document.createElement('div');
+  left.className = 'stats-summary-copy';
   const h2 = document.createElement('h2');
+  h2.className = 'stats-card-title';
   h2.textContent = 'Today & Streak';
   const streakP = document.createElement('p');
-  streakP.className = 'muted';
+  streakP.className = 'muted stats-streak';
   streakP.textContent = `🔥 Streak: ${streak} day(s)`;
   const totalP = document.createElement('p');
-  totalP.className = 'muted';
+  totalP.className = 'muted stats-total';
   totalP.textContent = `Total reviews: ${logs.length}`;
   left.append(h2, streakP, totalP);
 
-  sumRow.append(left, createProgressRing(todayCount, dailyGoal));
+  const progressWrap = document.createElement('div');
+  progressWrap.className = 'stats-progress-wrap';
+  progressWrap.appendChild(createProgressRing(todayCount, dailyGoal));
+  const goalLabel = document.createElement('span');
+  goalLabel.className = 'stats-goal-label';
+  goalLabel.textContent = `of ${dailyGoal} daily goal`;
+  progressWrap.appendChild(goalLabel);
+  sumRow.append(left, progressWrap);
   summaryCard.appendChild(sumRow);
   container.appendChild(summaryCard);
 
@@ -167,8 +183,9 @@ export async function renderStats(container) {
   }
 
   const stateCard = document.createElement('section');
-  stateCard.className = 'card';
+  stateCard.className = 'card stats-state-card';
   const stateTitle = document.createElement('h2');
+  stateTitle.className = 'stats-card-title';
   stateTitle.textContent = `Cards (${cards.length})`;
   stateCard.appendChild(stateTitle);
 
@@ -178,11 +195,12 @@ export async function renderStats(container) {
     ['Review', counts.review],
   ]) {
     const row = document.createElement('div');
-    row.className = 'kv-row';
+    row.className = 'kv-row stats-state-row';
     const k = document.createElement('span');
+    k.className = `stats-state-label state-${label.toLowerCase()}`;
     k.textContent = label;
     const v = document.createElement('span');
-    v.className = 'badge';
+    v.className = 'badge stats-state-count';
     v.textContent = String(val);
     row.append(k, v);
     stateCard.appendChild(row);
@@ -191,8 +209,9 @@ export async function renderStats(container) {
 
   // 7-day chart
   const chartCard = document.createElement('section');
-  chartCard.className = 'card';
+  chartCard.className = 'card stats-chart-card';
   const chartTitle = document.createElement('h2');
+  chartTitle.className = 'stats-card-title';
   chartTitle.textContent = 'Last 7 Days';
   chartCard.append(chartTitle, createBarChart(getLast7DaysCounts(logs)));
   container.appendChild(chartCard);
@@ -200,8 +219,9 @@ export async function renderStats(container) {
   // Difficult words (lapses >= 3)
   const difficult = cards.filter((c) => (c.srs?.lapses || 0) >= 3);
   const diffCard = document.createElement('section');
-  diffCard.className = 'card';
+  diffCard.className = 'card stats-difficult-card';
   const diffTitle = document.createElement('h2');
+  diffTitle.className = 'stats-card-title';
   diffTitle.textContent = `Difficult Words (${difficult.length})`;
   diffCard.appendChild(diffTitle);
 
@@ -213,11 +233,12 @@ export async function renderStats(container) {
   } else {
     for (const c of difficult.slice(0, 10)) {
       const row = document.createElement('div');
-      row.className = 'kv-row';
+      row.className = 'kv-row stats-difficult-row';
       const k = document.createElement('span');
+      k.className = 'stats-difficult-lemma';
       k.textContent = c.article ? `${c.article} ${c.lemma}` : c.lemma;
       const v = document.createElement('span');
-      v.className = 'badge';
+      v.className = 'badge stats-lapse-count';
       v.textContent = `${c.srs.lapses} lapses`;
       row.append(k, v);
       diffCard.appendChild(row);
