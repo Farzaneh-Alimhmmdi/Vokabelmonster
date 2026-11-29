@@ -8,9 +8,9 @@ import { speakGerman } from '../tts.js';
 import { isWordInDeck, parseWordListText, splitArticle } from '../word-lists.js';
 
 const LEVELS = [
-  { level: 'A1', name: 'Goethe A1 (Start Deutsch 1)' },
-  { level: 'A2', name: 'Goethe A2' },
-  { level: 'B1', name: 'Goethe B1' },
+  { level: 'A1', name: 'Goethe A1 (Start Deutsch 1)', faName: 'مبتدی' },
+  { level: 'A2', name: 'Goethe A2', faName: 'پایه' },
+  { level: 'B1', name: 'Goethe B1', faName: 'میانی' },
 ];
 const PAGE_SIZE = 50;
 const state = { listId: null, createOpen: false, editingList: false, search: '', statusFilter: 'all', topicFilter: 'all', page: 1, multi: false, selected: new Set(), confirm: null, editingItem: null, parsed: null, busy: false, pendingLevelImport: null };
@@ -72,6 +72,7 @@ function normalizeItems(items) {
 
 export async function renderLists(container) {
   const rerender = () => renderLists(container);
+  container.classList.toggle('list-detail-container', state.listId !== null);
   container.innerHTML = '';
   if (state.listId !== null) {
     const list = (await getAllWordLists()).find((entry) => entry.id === state.listId);
@@ -85,7 +86,7 @@ export async function renderLists(container) {
   renderLevelLibrary(container, lists, cards, rerender);
 
   const header = document.createElement('div'); header.className = 'row-between list-header';
-  const title = document.createElement('h2'); title.textContent = 'My Lists'; title.style.margin = '0';
+  const title = document.createElement('h2'); title.textContent = 'My Lists'; title.className = 'lists-title';
   header.append(title, button(state.createOpen ? 'Close' : '+ Create list', () => { state.createOpen = !state.createOpen; state.parsed = null; rerender(); }, 'btn btn-primary'));
   container.appendChild(header);
   if (state.createOpen) renderCreateForm(container, rerender);
@@ -120,15 +121,18 @@ export async function renderLists(container) {
 
 function renderLevelLibrary(container, lists, cards, rerender) {
   const section = document.createElement('section'); section.className = 'level-library';
-  const heading = document.createElement('h2'); heading.textContent = 'Goethe Level Lists'; section.appendChild(heading);
+  const heading = document.createElement('h2'); heading.textContent = 'Library'; section.appendChild(heading);
   const grid = document.createElement('div'); grid.className = 'level-grid';
   for (const config of LEVELS) {
     const list = lists.find((entry) => entry.level === config.level);
-    const card = document.createElement('article'); card.className = 'card level-card';
+    const card = document.createElement('article'); card.className = 'card level-card'; card.dataset.level = config.level;
+    const icon = document.createElement('span'); icon.className = 'level-icon'; icon.textContent = config.level; icon.setAttribute('aria-hidden', 'true');
+    const titleStack = document.createElement('div'); titleStack.className = 'level-title-stack';
     const name = document.createElement('h3'); name.textContent = list?.name || config.name;
-    const levelLabel = document.createElement('span'); levelLabel.className = 'level-label'; levelLabel.textContent = config.level;
-    const titleRow = document.createElement('div'); titleRow.className = 'row-between'; titleRow.append(name, levelLabel); card.appendChild(titleRow);
-    const summary = document.createElement('p'); summary.className = 'muted';
+    const persianName = document.createElement('span'); persianName.className = 'level-name-fa'; persianName.dir = 'rtl'; persianName.textContent = config.faName;
+    titleStack.append(name, persianName);
+    const titleRow = document.createElement('div'); titleRow.className = 'level-card-heading'; titleRow.append(icon, titleStack); card.appendChild(titleRow);
+    const summary = document.createElement('p'); summary.className = 'level-count';
     const progress = document.createElement('progress'); progress.className = 'level-progress'; progress.max = Math.max(1, list?.itemCount || 1); progress.value = 0;
     const counts = document.createElement('div'); counts.className = 'level-progress-row';
     const status = document.createElement('span'); status.className = 'muted';
@@ -137,7 +141,7 @@ function renderLevelLibrary(container, lists, cards, rerender) {
       getWordListItems(list.id).then((listItems) => {
         const added = listItems.filter((item) => isWordInDeck(item, cards)).length;
         progress.max = Math.max(1, listItems.length); progress.value = added;
-        summary.textContent = `${listItems.length.toLocaleString()} words · ${list.source || 'Goethe-Institut'}`;
+        summary.textContent = `${listItems.length.toLocaleString()} words`;
         status.textContent = `${added.toLocaleString()} / ${listItems.length.toLocaleString()} added`;
       });
       action.append(button('Open list', () => { state.listId = list.id; state.search = ''; state.statusFilter = 'all'; state.topicFilter = 'all'; state.page = 1; rerender(); }, 'btn btn-primary'));
@@ -237,15 +241,20 @@ function renderCreateForm(container, rerender) {
       state.createOpen = false; state.parsed = null; toast(`${savedCount} words saved.`); rerender();
     } catch (e) { toast(e.message, true); }
   }, 'btn btn-primary');
-  save.style.width = '100%'; card.appendChild(save); container.appendChild(card);
+  save.classList.add('list-save-button'); card.appendChild(save); container.appendChild(card);
   renderPreview();
 }
 
 async function renderListDetail(container, list, rerender) {
   const items = await getWordListItems(list.id); const cards = await getAllCards();
   const addedIds = new Set(items.filter((item) => isWordInDeck(item, cards)).map((item) => item.id));
-  const top = document.createElement('div'); top.className = 'row-between list-header';
-  top.append(button('← Lists', () => { state.listId = null; state.editingList = false; state.confirm = null; rerender(); }), document.createElement('span'));
+  const top = document.createElement('div'); top.className = 'list-header list-detail-sticky';
+  const back = button('← Lists', () => { state.listId = null; state.editingList = false; state.confirm = null; rerender(); });
+  const stickyTitle = document.createElement('div'); stickyTitle.className = 'list-sticky-title';
+  const stickyName = document.createElement('strong'); stickyName.textContent = list.name;
+  const stickyMeta = document.createElement('span'); stickyMeta.className = 'muted'; stickyMeta.textContent = `${addedIds.size.toLocaleString()} / ${items.length.toLocaleString()} added`;
+  const stickyProgress = document.createElement('progress'); stickyProgress.className = 'level-progress'; stickyProgress.max = Math.max(1, items.length); stickyProgress.value = addedIds.size;
+  stickyTitle.append(stickyName, stickyMeta, stickyProgress); top.append(back, stickyTitle);
   container.appendChild(top);
 
   if (state.editingList) {
@@ -254,10 +263,9 @@ async function renderListDetail(container, list, rerender) {
     edit.append(name.wrap, source.wrap, save, button('Cancel', () => { state.editingList = false; rerender(); })); container.appendChild(edit);
   }
 
-  const header = baseCard(list.name);
-  const info = document.createElement('p'); info.className = 'muted'; info.textContent = `${list.source || 'No source'} · ${addedIds.size.toLocaleString()} / ${items.length.toLocaleString()} added`;
-  const progress = document.createElement('progress'); progress.className = 'level-progress'; progress.max = Math.max(1, items.length); progress.value = addedIds.size;
-  header.append(info, progress);
+  const header = document.createElement('section'); header.className = 'card list-detail-controls';
+  const info = document.createElement('p'); info.className = 'muted'; info.textContent = list.source || 'Goethe-Institut';
+  header.appendChild(info);
   const actions = document.createElement('div'); actions.className = 'list-actions';
   actions.append(button(state.multi ? 'Done selecting' : 'Select words', () => { state.multi = !state.multi; state.selected.clear(); rerender(); }),
     button('Add next 20 words', () => {
@@ -269,8 +277,9 @@ async function renderListDetail(container, list, rerender) {
       const pending = items.filter((item) => !addedIds.has(item.id));
       if (!pending.length) { toast('All words are already in your deck.'); return; }
       state.confirm = { kind: 'add', title: 'all words not yet added', itemIds: pending.map((item) => item.id), count: pending.length }; rerender();
-    }));
-  actions.append(button('Edit list', () => { state.editingList = true; rerender(); }), button('Share list', async () => { try { await shareList(list); toast('List exported.'); } catch (e) { toast(e.message, true); } }));
+    }),
+    button('Edit list', () => { state.editingList = true; rerender(); }),
+    button('Share list', async () => { try { await shareList(list); toast('List exported.'); } catch (e) { toast(e.message, true); } }));
   header.appendChild(actions);
   let selectedButton = null;
   if (state.multi) {
@@ -327,29 +336,43 @@ async function renderListDetail(container, list, rerender) {
     }
     const shown = visible.slice(0, state.page * PAGE_SIZE);
     for (const item of shown) {
-      const row = document.createElement('article'); row.className = 'list-word-row';
-      if (state.multi && !addedIds.has(item.id)) {
+      const isAdded = addedIds.has(item.id);
+      const row = document.createElement('article'); row.className = `list-word-row${isAdded ? ' is-added' : ''}`;
+      if (state.multi && !isAdded) {
         const select = document.createElement('input'); select.type = 'checkbox'; select.checked = state.selected.has(item.id); select.setAttribute('aria-label', `Select ${item.lemma}`);
         select.onchange = () => { select.checked ? state.selected.add(item.id) : state.selected.delete(item.id); if (selectedButton) selectedButton.textContent = `Add selected (${state.selected.size})`; };
         row.appendChild(select);
       }
+      const kind = document.createElement('div'); kind.className = 'list-item-kind';
+      if (item.article) {
+        const badge = document.createElement('span'); badge.className = `article-${item.article}`; badge.textContent = item.article; kind.appendChild(badge);
+      } else {
+        const pos = document.createElement('span'); pos.className = 'word-pos-chip'; pos.textContent = item.pos || 'other'; kind.appendChild(pos);
+      }
       const text = document.createElement('div'); text.className = 'list-word-text';
-      const lemma = document.createElement('div'); lemma.className = 'word-lemma';
-      if (item.article) { const badge = document.createElement('span'); badge.className = `article-${item.article}`; badge.textContent = `${item.article} `; lemma.appendChild(badge); }
-      lemma.append(document.createTextNode(item.lemma)); text.appendChild(lemma);
-      if (item.meaningFa || item.meaningEn) { const meaning = document.createElement('div'); meaning.className = 'list-meaning'; meaning.dir = item.meaningFa ? 'rtl' : 'auto'; meaning.textContent = [item.meaningFa, item.meaningEn].filter(Boolean).join(' · '); text.appendChild(meaning); }
+      const lemma = document.createElement('div'); lemma.className = 'word-lemma'; lemma.textContent = item.lemma; text.appendChild(lemma);
+      if (item.meaningFa) { const meaning = document.createElement('div'); meaning.className = 'list-meaning'; meaning.dir = 'rtl'; meaning.textContent = item.meaningFa; text.appendChild(meaning); }
+      if (item.meaningEn) { const en = document.createElement('div'); en.className = 'list-meaning-en muted'; en.textContent = item.meaningEn; text.appendChild(en); }
       if (item.topic) { const topic = document.createElement('span'); topic.className = 'topic-chip'; topic.textContent = item.topic; text.appendChild(topic); }
-      const meta = [item.plural, item.example, item.notes].filter(Boolean).join(' · '); if (meta) { const note = document.createElement('div'); note.className = 'muted'; note.textContent = meta; text.appendChild(note); }
+      const meta = [item.plural, item.example, item.notes].filter(Boolean).join(' · ');
+      if (meta) { const note = document.createElement('div'); note.className = 'muted list-item-meta'; note.textContent = meta; text.appendChild(note); }
+      row.appendChild(kind);
       row.appendChild(text);
       const rowActions = document.createElement('div'); rowActions.className = 'list-row-actions';
-      const speaker = button('🔊', () => { const result = speakGerman(item.lemma); if (!result.ok) toast(result.error, true); }, 'btn btn-sm speaker-btn'); speaker.setAttribute('aria-label', `Speak ${item.lemma}`); rowActions.appendChild(speaker);
-      if (addedIds.has(item.id)) { const check = document.createElement('span'); check.className = 'list-added'; check.textContent = '✓'; check.setAttribute('aria-label', 'Already in your deck'); rowActions.appendChild(check); }
+      const speaker = button('🔊', () => { const result = speakGerman(item.lemma); if (!result.ok) toast(result.error, true); }, 'icon-button speaker-btn');
+      speaker.setAttribute('aria-label', `Speak ${item.lemma}`); rowActions.appendChild(speaker);
+      if (isAdded) { const check = document.createElement('span'); check.className = 'list-added'; check.textContent = '✓'; check.setAttribute('aria-label', 'Already in your deck'); rowActions.appendChild(check); }
       else rowActions.appendChild(button('+', async () => { await addItems([item.id], list, items, cards, rerender); }, 'btn btn-primary list-add-btn'));
-      rowActions.append(button('Edit', () => { state.editingItem = state.editingItem === item.id ? null : item.id; rerender(); }));
-      rowActions.append(button('×', () => { state.confirm = { kind: 'delete-item', item }; rerender(); }, 'btn btn-sm'));
       row.appendChild(rowActions);
+
+      const management = document.createElement('div'); management.className = 'list-item-manage';
+      management.append(button('Edit', () => { state.editingItem = state.editingItem === item.id ? null : item.id; rerender(); }));
+      management.append(button('×', () => { state.confirm = { kind: 'delete-item', item }; rerender(); }, 'btn btn-sm'));
+      if (state.confirm?.kind === 'delete-item' && state.confirm.item.id === item.id) {
+        management.append(button('Confirm remove', async () => { await deleteWordListItem(item.id, list.id); state.confirm = null; toast('Word removed from list.'); rerender(); }, 'btn btn-danger btn-sm'));
+      }
+      row.appendChild(management);
       if (state.editingItem === item.id) row.appendChild(renderItemEdit(item, list, rerender));
-      if (state.confirm?.kind === 'delete-item' && state.confirm.item.id === item.id) row.appendChild(button('Confirm remove', async () => { await deleteWordListItem(item.id, list.id); state.confirm = null; toast('Word removed from list.'); rerender(); }, 'btn btn-danger btn-sm'));
       rows.appendChild(row);
     }
     if (shown.length < visible.length) {

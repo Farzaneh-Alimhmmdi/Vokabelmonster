@@ -187,8 +187,7 @@ function renderForm(container, onDone) {
   renderChips();
 
   const customTagRow = document.createElement('div');
-  customTagRow.className = 'row-between';
-  customTagRow.style.marginTop = '8px';
+  customTagRow.className = 'row-between words-custom-tag-row';
   const customTagInput = document.createElement('input');
   customTagInput.className = 'input';
   customTagInput.placeholder = 'Add custom tag...';
@@ -223,8 +222,7 @@ function renderForm(container, onDone) {
 
   const submitBtn = document.createElement('button');
   submitBtn.type = 'submit';
-  submitBtn.className = 'btn btn-primary';
-  submitBtn.style.width = '100%';
+  submitBtn.className = 'btn btn-primary words-form-submit';
   submitBtn.textContent = isEdit ? 'Save Changes' : 'Save Word';
 
   form.append(
@@ -286,6 +284,7 @@ function renderForm(container, onDone) {
 }
 
 export async function renderWords(container) {
+  container.classList.add('words-screen');
   container.innerHTML = '';
 
   const rerender = () => renderWords(container);
@@ -309,13 +308,14 @@ export async function renderWords(container) {
   const topRow = document.createElement('div');
   topRow.className = 'row-between';
   const title = document.createElement('h2');
-  title.style.margin = '0';
+  title.className = 'words-title';
   title.textContent = `Words (${cards.length})`;
 
   const addBtn = document.createElement('button');
   addBtn.type = 'button';
-  addBtn.className = 'btn btn-primary btn-sm';
-  addBtn.textContent = '+ Add Word';
+  addBtn.className = 'btn btn-primary words-fab';
+  addBtn.setAttribute('aria-label', 'Add word');
+  addBtn.textContent = '+';
   addBtn.onclick = () => {
     state.editingCard = null;
     state.showForm = true;
@@ -356,9 +356,8 @@ export async function renderWords(container) {
   };
 
   const btnGroup = document.createElement('div');
-  btnGroup.style.display = 'flex';
-  btnGroup.style.gap = '8px';
-  btnGroup.append(backupBtn, addBtn);
+  btnGroup.className = 'words-header-actions';
+  btnGroup.appendChild(backupBtn);
 
   topRow.append(title, btnGroup);
   topCard.appendChild(topRow);
@@ -374,9 +373,16 @@ export async function renderWords(container) {
   searchInput.autocapitalize = 'off';
   searchInput.spellcheck = false;
   searchInput.placeholder = 'Search words, meanings, notes...';
-  searchInput.style.marginTop = '12px';
   searchInput.value = state.search;
-  topCard.appendChild(searchInput);
+  const searchWrap = document.createElement('div');
+  searchWrap.className = 'words-search';
+  const searchIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  searchIcon.setAttribute('viewBox', '0 0 24 24');
+  searchIcon.setAttribute('aria-hidden', 'true');
+  searchIcon.classList.add('words-search-icon');
+  searchIcon.innerHTML = '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>';
+  searchWrap.append(searchIcon, searchInput);
+  topCard.appendChild(searchWrap);
 
   const listContainer = document.createElement('div');
   let wordsDebounce = null;
@@ -398,8 +404,7 @@ export async function renderWords(container) {
     });
 
     const listCard = document.createElement('section');
-    listCard.className = 'card';
-    listCard.style.padding = '0';
+    listCard.className = 'card words-list-card';
 
     if (filtered.length === 0) {
       const empty = document.createElement('div');
@@ -418,75 +423,80 @@ export async function renderWords(container) {
       const item = document.createElement('div');
       item.className = 'word-item';
 
-      const head = document.createElement('div');
-      head.className = 'word-head';
-
-      const lemmaWrap = document.createElement('div');
-      lemmaWrap.className = 'word-lemma';
+      const kind = document.createElement('div');
+      kind.className = 'word-kind';
       if (card.article) {
         const art = document.createElement('span');
         art.className = `article-${card.article}`;
-        art.textContent = `${card.article} `;
-        lemmaWrap.appendChild(art);
+        art.textContent = card.article;
+        kind.appendChild(art);
+      } else {
+        const pos = document.createElement('span');
+        pos.className = 'word-pos-chip';
+        pos.textContent = card.pos || 'other';
+        kind.appendChild(pos);
       }
+
+      const content = document.createElement('div');
+      content.className = 'word-row-content';
+      const lemmaWrap = document.createElement('div');
+      lemmaWrap.className = 'word-lemma';
       const lem = document.createElement('span');
       lem.textContent = card.lemma;
       lemmaWrap.appendChild(lem);
-
       if (card.plural) {
         const pl = document.createElement('span');
-        pl.className = 'muted';
+        pl.className = 'word-plural muted';
         pl.textContent = ` (Pl. ${card.plural})`;
         lemmaWrap.appendChild(pl);
       }
-
-      const meta = document.createElement('span');
-      meta.className = 'badge';
-      meta.textContent = [card.pos, card.level].filter(Boolean).join(' · ');
-
-      head.append(lemmaWrap, meta);
-      item.appendChild(head);
+      content.appendChild(lemmaWrap);
 
       if (card.meaningFa) {
         const fa = document.createElement('div');
         fa.className = 'word-meaning-fa';
         fa.dir = 'rtl';
         fa.textContent = card.meaningFa;
-        item.appendChild(fa);
+        content.appendChild(fa);
       }
-
       if (card.meaningEn) {
         const en = document.createElement('div');
-        en.className = 'muted';
+        en.className = 'word-meaning-en muted';
         en.textContent = card.meaningEn;
-        item.appendChild(en);
+        content.appendChild(en);
       }
+
+      const side = document.createElement('div');
+      side.className = 'word-row-side';
+      const speakBtn = document.createElement('button');
+      speakBtn.type = 'button';
+      speakBtn.className = 'icon-button words-speaker';
+      speakBtn.setAttribute('aria-label', `Pronounce ${card.lemma}`);
+      speakBtn.textContent = '🔊';
+      speakBtn.onclick = () =>
+        speakGerman(card.article ? `${card.article} ${card.lemma}` : card.lemma);
+      const srsState = card.srs?.state || 'new';
+      const status = document.createElement('span');
+      status.className = `word-status-dot state-${['new', 'learning', 'review'].includes(srsState) ? srsState : 'new'}`;
+      status.setAttribute('aria-label', `Card state: ${srsState}`);
+      side.append(speakBtn, status);
+
+      item.append(kind, content, side);
 
       if (card.tags && card.tags.length > 0) {
         const tagsRow = document.createElement('div');
-        tagsRow.className = 'chips-row';
-        tagsRow.style.marginTop = '8px';
-        for (const t of card.tags) {
-          const b = document.createElement('span');
-          b.className = 'badge';
-          b.textContent = t;
-          tagsRow.appendChild(b);
+        tagsRow.className = 'chips-row words-tags';
+        for (const tag of card.tags) {
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          badge.textContent = tag;
+          tagsRow.appendChild(badge);
         }
         item.appendChild(tagsRow);
       }
 
       const actions = document.createElement('div');
       actions.className = 'word-actions';
-
-      const speakBtn = document.createElement('button');
-      speakBtn.type = 'button';
-      speakBtn.className = 'btn btn-sm';
-      speakBtn.setAttribute('aria-label', 'Pronounce word');
-      speakBtn.textContent = '🔊';
-      speakBtn.onclick = () =>
-        speakGerman(card.article ? `${card.article} ${card.lemma}` : card.lemma);
-      actions.appendChild(speakBtn);
-
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'btn btn-sm';
@@ -515,7 +525,6 @@ export async function renderWords(container) {
             rerender();
           }
         };
-
         const cancelDelBtn = document.createElement('button');
         cancelDelBtn.type = 'button';
         cancelDelBtn.className = 'btn btn-sm';
@@ -536,7 +545,6 @@ export async function renderWords(container) {
         };
         actions.appendChild(delBtn);
       }
-
       item.appendChild(actions);
       listCard.appendChild(item);
     }
@@ -546,8 +554,7 @@ export async function renderWords(container) {
     if (filtered.length > state.visibleLimit) {
       const moreBtn = document.createElement('button');
       moreBtn.type = 'button';
-      moreBtn.className = 'btn';
-      moreBtn.style.width = '100%';
+      moreBtn.className = 'btn words-load-more';
       moreBtn.textContent = `Load more (${filtered.length - state.visibleLimit} remaining)`;
       moreBtn.onclick = () => {
         state.visibleLimit += 50;
@@ -575,14 +582,13 @@ export async function renderWords(container) {
   });
 
   // Tag filter chips
-  const usedTags = new Set();
+  const usedTags = new Set(['A1', 'A2', 'B1']);
   for (const c of cards) {
     for (const t of c.tags || []) usedTags.add(t);
   }
   if (usedTags.size > 0) {
     const filterRow = document.createElement('div');
-    filterRow.className = 'chips-row';
-    filterRow.style.marginTop = '10px';
+    filterRow.className = 'chips-row words-filter-row';
 
     const makeFilterChip = (label, value) => {
       const btn = document.createElement('button');
@@ -607,4 +613,5 @@ export async function renderWords(container) {
 
   container.appendChild(listContainer);
   renderListOnly();
+  container.appendChild(addBtn);
 }

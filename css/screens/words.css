@@ -1,9 +1,53 @@
-.word-item {
-  padding: var(--space-4);
-  border-bottom: var(--border-width) solid var(--border);
-}
+.words-screen { position: relative; padding-bottom: var(--space-8); }
+.words-screen > .card:first-child { padding: var(--space-5); }
+.words-screen h2 { margin: 0; }
+.words-title { margin: 0; font-size: var(--fs-xl); letter-spacing: -.02em; }
+.words-header-actions { display: flex; align-items: center; gap: var(--space-2); }
+.words-header-actions .btn { min-height: var(--tap-target); }
+.words-search { position: relative; margin-top: var(--space-4); }
+.words-search .input { padding-inline-start: calc(var(--space-4) + var(--tab-icon-size) + var(--space-2)); }
+.words-search-icon { position: absolute; top: 50%; left: var(--space-4); width: var(--tab-icon-size); height: var(--tab-icon-size); transform: translateY(-50%); fill: none; stroke: var(--text-muted); stroke-width: 1.8; stroke-linecap: round; }
+.words-filter-row { flex-wrap: nowrap; overflow-x: auto; margin-top: var(--space-3); padding: var(--space-1) var(--space-1) var(--space-2); scrollbar-width: none; }
+.words-filter-row::-webkit-scrollbar { display: none; }
+.words-filter-row .chip { flex: 0 0 auto; min-height: var(--tap-target); padding-inline: var(--space-4); }
+.words-list-card { overflow: hidden; padding: 0; }
+.word-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--space-3); padding: var(--space-4); border-bottom: var(--border-width) solid var(--border); }
 .word-item:last-child { border-bottom: 0; }
-.word-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
-.word-lemma { font-size: var(--fs-lg); font-weight: 700; }
+.word-kind { display: flex; min-width: var(--tap-target); justify-content: center; padding-top: var(--space-1); }
+.word-pos-chip { display: inline-flex; min-height: var(--badge-height); align-items: center; padding-inline: var(--space-2); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-muted); font-size: var(--fs-xs); font-weight: 700; }
+.word-row-content { min-width: 0; }
+.word-lemma { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1); font-size: var(--fs-lg); font-weight: 700; overflow-wrap: anywhere; }
+.word-plural { font-size: var(--fs-xs); font-weight: 500; }
 .word-meaning-fa { margin-top: var(--space-1); font-size: var(--fs-md); }
-.word-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
+.word-meaning-en { margin-top: var(--space-1); font-size: var(--fs-sm); }
+.word-row-side { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.words-speaker { color: var(--primary); }
+.word-status-dot { width: var(--due-dot-size); height: var(--due-dot-size); border-radius: var(--radius-circle); background: var(--text-muted); }
+.word-status-dot.state-new { background: var(--info); }
+.word-status-dot.state-learning { background: var(--warning); }
+.word-status-dot.state-review { background: var(--success); }
+.words-tags { grid-column: 2 / -1; margin-top: calc(-1 * var(--space-1)); }
+.words-tags .badge { min-height: var(--badge-height); }
+.word-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+.words-load-more { width: 100%; margin-bottom: var(--space-3); }
+.words-fab { position: fixed; z-index: 45; right: var(--space-4); bottom: calc(var(--tab-height) + env(safe-area-inset-bottom, 0px) + var(--space-6)); width: var(--control-height); height: var(--control-height); min-height: var(--control-height); padding: 0; border-radius: var(--radius-circle); box-shadow: var(--shadow-lg); font-size: var(--fs-xl); }
+.words-form-submit { width: 100%; }
+.words-custom-tag-row { margin-top: var(--space-2); }
+.words-screen .grid-2 { margin-bottom: var(--space-2); }
+.words-screen .chips-row:not(.words-filter-row):not(.words-tags) { gap: var(--space-2); }
+.words-screen .empty-state { padding-block: var(--space-8); }
+
+@media (max-width: 380px) {
+  .words-screen > .card:first-child { padding: var(--space-4); }
+  .word-item { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); padding: var(--space-3); }
+  .word-kind { min-width: auto; }
+  .word-actions .btn { flex: 1; }
+  .words-header-actions .btn { padding-inline: var(--space-2); font-size: var(--fs-xs); }
+}
+@media (min-width: 600px) {
+  .words-screen { padding-bottom: var(--space-4); }
+  .words-fab { right: max(var(--space-4), calc((100vw - var(--content-max)) / 2)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .words-screen *, .words-screen *::before, .words-screen *::after { scroll-behavior: auto; transition-duration: 0ms; }
+}
