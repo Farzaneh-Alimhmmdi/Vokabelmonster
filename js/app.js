@@ -58,6 +58,7 @@ async function renderCurrentRoute() {
   const route = getRoute();
   const main = document.getElementById('app-main');
   if (!main) return;
+  main.classList.remove('words-screen', 'list-detail-container');
 
   document.querySelectorAll('.tab-link').forEach((link) => {
     const active = link.dataset.route === route;

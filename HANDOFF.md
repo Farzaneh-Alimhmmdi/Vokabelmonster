@@ -1,8 +1,8 @@
 # Vokabelmonster Handoff
 
-- **Project status**: Word List Library and Goethe level-list import UI implemented; DB remains v2 (no schema migration needed).
+- **Project status**: Word List Library and Goethe level-list import UI implemented; visual redesign Stage 2 (Words + Library) complete; waiting for iPhone confirmation before Stage 3.
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **App version in this branch**: `1.4.0`
+- **App version in this branch**: `1.4.1`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases
@@ -16,20 +16,20 @@
 - Phase 7: Paging for 5,000+ cards, SW update toast, in-app error log, Persian README.
 
 ## Current phase
-All planned phases (0–7) are complete!
+Original feature phases (0–7) are complete. The visual redesign is being delivered in user-approved stages; Stage 1 (app shell/navigation) and Stage 2 (Words + Library) are complete. Wait for iPhone testing/confirmation before starting Stage 3 (Search + word detail).
 
 ## File map
 - `index.html`: App shell, iOS meta tags, header, bottom tab bar.
 - `manifest.webmanifest`: PWA manifest with relative `./` paths.
-- `sw.js`: Service worker with versioned cache (`vokabelmonster-v0.0.1`) and relative precache URLs.
+- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.1`) and relative precache URLs.
 - `css/app.css`: Mobile-first styles, light/dark mode CSS variables, safe-area insets.
 - `js/version.js`: Single source of truth for `APP_VERSION`.
 - `js/app.js`: Bootstrap, IndexedDB init, SW registration, hash router.
 - `js/db.js`: IndexedDB wrapper and schema v2 (`cards`, `reviewLog`, `settings`, `dictCache`, `wordLists`, `wordListItems`, `snapshots`).
 - `js/ui/lists.js`, `js/word-lists.js`: imported-list library UI and pure parser/duplicate matching helpers.
-- `js/ui/search.js`: Search tab placeholder.
+- `js/ui/search.js`: Search tab UI and dictionary lookup.
 - `js/ui/review.js`: Review tab placeholder.
-- `js/ui/words.js`: Words tab placeholder.
+- `js/ui/words.js`: Words CRUD, search/tag filters, and backup UI.
 - `js/ui/stats.js`: Stats tab placeholder.
 - `js/ui/settings.js`: Settings & diagnostics (version, network, storage persistence, DB counts).
 - `icons/*`: Monster placeholder PNGs (192, 512, maskable 512, apple-touch-icon 180).
@@ -67,7 +67,7 @@ python3 -m http.server 8000
 ```
 
 ## NEXT STEP
-All phases complete! Merge to `main` and enjoy Vokabelmonster v1.0.1.
+Wait for the user's iPhone smoke-test confirmation of UI redesign Stage 2. Do not start Stage 3 before confirmation.
 
 ## SHARING & CONVENIENCE (HIGH PRIORITY)
 - Full-database Export/Import JSON (backup) and "Share list" (cards only, no SRS progress). Import merges by normalized lemma, never overwrites, and shows a preview ("12 new, 3 already exist").
@@ -117,5 +117,12 @@ All phases complete! Merge to `main` and enjoy Vokabelmonster v1.0.1.
 ## UI REDESIGN — STAGE 1 COMPLETE
 - Replaced the edge-to-edge navigation with the floating six-tab pill in the agreed order: Search, Review, Words, Lists, Stats, Settings. Preserved every route and existing screen behavior; added `aria-current`, inline SVG icons, a due-review dot, and a scroll-collapsing sticky app header.
 - Added tokenized light/dark styling in `css/tokens.css`, `css/base.css`, `css/components.css`, and screen styles under `css/screens/`; `css/app.css` imports tokens first. No new network font or UI dependency.
-- APP_VERSION and service-worker cache version are `1.4.0`. All new CSS assets are precached. DB/SRS schemas and data were not changed by this visual stage.
-- Backlog: consider merging Lists into Words in a later, explicitly approved behavior/navigation task; keep the Lists route and tab for now.
+- APP_VERSION and service-worker cache version were `1.4.0` at Stage 1. All new CSS assets were precached. DB/SRS schemas and data were not changed by this visual stage.
+
+## UI REDESIGN — STAGE 2 COMPLETE
+- Redesigned Words with article/POS labels, clearer German and Persian/English meaning hierarchy, pronunciation and SRS-state indicators, tag chips, improved list rows, search affordance, and a thumb-reachable floating Add Word action. Existing CRUD, backup, search, and tag-filter behavior remains intact.
+- Redesigned Library and list details with Goethe-level cards (including Persian level labels and progress), a sticky list-detail heading/progress indicator, clearer list-word rows, and responsive controls. Existing list import, add, share, edit/delete, and selection flows remain available.
+- Added modular screen styles in `css/screens/words.css` and `css/screens/lists.css`; both are under 300 lines and use design tokens. No DB/SRS/routing changes or external dependencies. Version and SW cache are `1.4.1`.
+- Validation: `node --test tests/*.test.mjs` (23/23), JavaScript syntax checks, and `git diff --check` passed. No physical iPhone rendering has been verified yet.
+- Waiting for iPhone smoke-test confirmation before Stage 3 (Search + word detail). Future stages: Stage 4 Review; Stage 5 Stats + Settings.
+- Backlog only: **Merge Lists into Words**. Keep all six tabs, routing, and the Lists screen as-is; do not implement this backlog item as part of visual redesign.
