@@ -1,8 +1,8 @@
 # Vokabelmonster Handoff
 
-- **Project status**: Visual redesign Stage 3 (Search + word detail) complete; waiting for iPhone confirmation before Stage 4.
+- **Project status**: All five visual redesign stages complete; awaiting final iPhone verification.
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **App version in this branch**: `1.4.3`
+- **App version in this branch**: `1.4.5`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases
@@ -16,12 +16,12 @@
 - Phase 7: Paging for 5,000+ cards, SW update toast, in-app error log, Persian README.
 
 ## Current phase
-Original feature phases (0–7) are complete. The visual redesign is being delivered in user-approved stages; Stages 1 (app shell/navigation), 2 (Words + Library), and 3 (Search + word detail) are complete. Wait for iPhone testing/confirmation before Stage 4 (Review).
+Original feature phases (0–7) and all five visual redesign stages are complete: 1 (app shell/navigation), 2 (Words + Library), 3 (Search + word detail), 4 (Review), and 5 (Stats + Settings). Await final iPhone testing/confirmation.
 
 ## File map
 - `index.html`: App shell, iOS meta tags, header, bottom tab bar.
 - `manifest.webmanifest`: PWA manifest with relative `./` paths.
-- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.3`) and relative precache URLs.
+- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.5`) and relative precache URLs.
 - `css/app.css`: Mobile-first styles, light/dark mode CSS variables, safe-area insets.
 - `js/version.js`: Single source of truth for `APP_VERSION`.
 - `js/app.js`: Bootstrap, IndexedDB init, SW registration, hash router.
@@ -30,7 +30,7 @@ Original feature phases (0–7) are complete. The visual redesign is being deliv
 - `js/ui/search.js`: Search tab UI and dictionary lookup.
 - `js/ui/review.js`: Review queue, flashcard, and exercise modes.
 - `js/ui/words.js`: Words CRUD, search/tag filters, and backup UI.
-- `js/ui/stats.js`: Stats tab placeholder.
+- `js/ui/stats.js`: Streak, daily-goal, state-count, activity-chart, and difficult-word dashboard.
 - `js/ui/settings.js`: Settings & diagnostics (version, network, storage persistence, DB counts).
 - `icons/*`: Monster placeholder PNGs (192, 512, maskable 512, apple-touch-icon 180).
 
@@ -67,7 +67,7 @@ python3 -m http.server 8000
 ```
 
 ## NEXT STEP
-Verify Stage 3 on iPhone at 375px and 430px in light and dark mode, especially search input, loading/error/suggestion states, and the full dictionary result card. Then continue with Stage 4 (Review), retaining the one-stage-at-a-time review flow.
+Verify Stage 5 on iPhone at 375px and 430px in light and dark mode: Stats summary/ring/chart/state rows/difficult words, plus Settings forms, dictionary-mode rows, backup/import controls, and diagnostics. No visual redesign stages remain.
 
 ## SHARING & CONVENIENCE (HIGH PRIORITY)
 - Full-database Export/Import JSON (backup) and "Share list" (cards only, no SRS progress). Import merges by normalized lemma, never overwrites, and shows a preview ("12 new, 3 already exist").
@@ -124,7 +124,7 @@ Verify Stage 3 on iPhone at 375px and 430px in light and dark mode, especially s
 - Redesigned Library and list details with Goethe-level cards (including Persian level labels and progress), a sticky list-detail heading/progress indicator, clearer list-word rows, and responsive controls. Existing list import, add, share, edit/delete, and selection flows remain available.
 - Added modular screen styles in `css/screens/words.css` and `css/screens/lists.css`; both are under 300 lines and use design tokens. No DB/SRS/routing changes or external dependencies. Version and SW cache are `1.4.1`.
 - Validation: `node --test tests/*.test.mjs` (23/23), JavaScript syntax checks, and `git diff --check` passed. No physical iPhone rendering has been verified yet.
-- Stage 3 (Search + word detail) is complete. Future stages: Stage 4 Review; Stage 5 Stats + Settings.
+- Stages 3 (Search + word detail), 4 (Review), and 5 (Stats + Settings) are complete.
 - Backlog only: **Merge Lists into Words**. Keep all six tabs, routing, and the Lists screen as-is; do not implement this backlog item as part of visual redesign.
 
 ## REVIEW FLASHCARD ALIGNMENT HOTFIX
@@ -138,4 +138,18 @@ Verify Stage 3 on iPhone at 375px and 430px in light and dark mode, especially s
 - Preserved dictionary lookup, debounce, caching, suggestions, TTS, existing-card detection, and add-to-Words flow; no data, dictionary, or routing behavior changed.
 - Added `css/screens/search.css` to the app stylesheet and service-worker precache. APP_VERSION and cache version are `1.4.3`.
 - Validation: `node --test tests/*.test.mjs`, JavaScript syntax checks, and `git diff --check` passed. iPhone validation is pending.
-- Next: Stage 4 Review after Stage 3 iPhone confirmation.
+- Next: Stage 4 Review, now implemented below.
+
+## UI REDESIGN — STAGE 4 COMPLETE
+- Refreshed Review's progress toolbar, mascot status, mode selector, flashcard surface, prompts, choice buttons, feedback, and SRS rating controls with responsive, token-based styles.
+- Preserved queue generation, all review modes, answer evaluation, SRS scheduling, undo/refresh, and card/review-log persistence. No data or review logic changed.
+- Added `css/screens/review.css` to the app stylesheet and service-worker precache. APP_VERSION and cache version are `1.4.4`.
+- Validation: `node --test tests/*.test.mjs`, JavaScript syntax checks, and `git diff --check` passed. Physical iPhone validation is pending.
+- Stage 5 Stats + Settings is complete (see below).
+
+## UI REDESIGN — STAGE 5 COMPLETE
+- Refreshed Stats with a clearer daily-goal summary/ring, streak metrics, state indicators, responsive 7-day chart, and difficult-word rows. Settings now uses consistent cards, study-limit fields, dictionary-mode selectors, backup/import actions, diagnostics, and readable debug details.
+- Preserved calculations, IndexedDB reads/writes, dictionary-mode selection, backup/share/import handlers, and diagnostics logic. No SRS/data/routing behavior changed.
+- Added tokenized modular `css/screens/stats.css` and `css/screens/settings.css`, both under 300 lines, and precached them. APP_VERSION and cache version are `1.4.5`.
+- Validation: `node --test tests/*.test.mjs`, JavaScript syntax checks, and `git diff --check` passed. Physical iPhone validation is pending.
+- All five visual redesign stages are implemented; no stages remain after final device verification.

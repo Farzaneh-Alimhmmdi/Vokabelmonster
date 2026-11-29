@@ -22,11 +22,12 @@ let pendingImport = null; // { mode: 'backup'|'cards', data, newCount, existingC
 
 function addRow(parent, label, value) {
   const row = document.createElement('div');
-  row.className = 'kv-row';
+  row.className = 'kv-row settings-row';
   const k = document.createElement('span');
+  k.className = 'settings-row-label';
   k.textContent = label;
   const v = document.createElement('span');
-  v.className = 'badge';
+  v.className = 'badge settings-row-value';
   v.textContent = value;
   row.append(k, v);
   parent.appendChild(row);
@@ -57,19 +58,20 @@ async function shareOrDownload(filename, content, mimeType) {
 }
 
 export async function renderSettings(container) {
+  container.classList.add('settings-screen');
   container.innerHTML = '';
   const rerender = () => renderSettings(container);
 
   if (settingsBanner) {
     const b = document.createElement('div');
-    b.className = `banner ${settingsBanner.type === 'error' ? 'banner-error' : 'banner-success'}`;
+    b.className = `banner settings-global-banner ${settingsBanner.type === 'error' ? 'banner-error' : 'banner-success'}`;
     b.textContent = settingsBanner.text;
     container.appendChild(b);
   }
 
   // 1. Study Limits
   const limitsCard = document.createElement('section');
-  limitsCard.className = 'card';
+  limitsCard.className = 'card settings-card settings-study-card';
   const lh2 = document.createElement('h2');
   lh2.textContent = 'Study Settings';
   limitsCard.appendChild(lh2);
@@ -104,8 +106,7 @@ export async function renderSettings(container) {
 
   const saveBtn = document.createElement('button');
   saveBtn.type = 'submit';
-  saveBtn.className = 'btn btn-primary';
-  saveBtn.style.width = '100%';
+  saveBtn.className = 'btn btn-primary settings-save-button';
   saveBtn.textContent = 'Save Settings';
 
   form.onsubmit = async (e) => {
@@ -122,13 +123,14 @@ export async function renderSettings(container) {
     }
   };
 
+  form.className = 'settings-study-form';
   form.append(fNew.wrap, fMax.wrap, fGoal.wrap, saveBtn);
   limitsCard.appendChild(form);
   container.appendChild(limitsCard);
 
   // 1b. Dictionary Mode
   const dictCard = document.createElement('section');
-  dictCard.className = 'card';
+  dictCard.className = 'card settings-card settings-dictionary-card';
   const dh2 = document.createElement('h2');
   dh2.textContent = 'Dictionary Mode';
   dictCard.appendChild(dh2);
@@ -150,17 +152,16 @@ export async function renderSettings(container) {
 
   for (const m of modes) {
     const row = document.createElement('label');
-    row.className = 'kv-row';
-    row.style.cursor = 'pointer';
+    row.className = 'kv-row settings-mode-row';
 
     const left = document.createElement('div');
+    left.className = 'settings-mode-copy';
     const title = document.createElement('div');
-    title.style.fontWeight = '600';
+    title.className = 'settings-mode-title';
     title.textContent = m.label;
     const desc = document.createElement('div');
-    desc.className = 'muted';
+    desc.className = 'muted settings-mode-description';
     desc.dir = 'rtl';
-    desc.style.fontSize = '12px';
     desc.textContent = m.desc;
     left.append(title, desc);
 
@@ -184,9 +185,8 @@ export async function renderSettings(container) {
 
   if (!hasOfflineFile) {
     const warn = document.createElement('p');
-    warn.className = 'muted';
+    warn.className = 'muted settings-offline-warning';
     warn.dir = 'rtl';
-    warn.style.fontSize = '12px';
     warn.textContent = 'فایل آفلاین data/de-dict.json موجود نیست؛ حالت‌های offline و auto غیرفعال هستند.';
     dictCard.appendChild(warn);
   }
@@ -194,17 +194,14 @@ export async function renderSettings(container) {
   // Collapsible Dictionary Debug panel
   const dbg = getLastDictDebug();
   const details = document.createElement('details');
-  details.style.marginTop = '10px';
+  details.className = 'settings-debug';
   const summary = document.createElement('summary');
-  summary.style.cursor = 'pointer';
-  summary.style.fontWeight = '600';
+  summary.className = 'settings-debug-summary';
   summary.textContent = 'Dictionary debug';
   details.appendChild(summary);
 
   const dbgBox = document.createElement('div');
-  dbgBox.className = 'muted';
-  dbgBox.style.fontSize = '12px';
-  dbgBox.style.marginTop = '8px';
+  dbgBox.className = 'muted settings-debug-content';
   if (!dbg) {
     dbgBox.textContent = 'No dictionary lookup performed yet in this session.';
   } else {
@@ -220,7 +217,7 @@ export async function renderSettings(container) {
       ['Verb Forms', dbg.parsed?.verbForms],
     ]) {
       const line = document.createElement('div');
-      line.style.wordBreak = 'break-all';
+      line.className = 'settings-debug-line';
       line.textContent = `${k}: ${v}`;
       dbgBox.appendChild(line);
     }
@@ -231,7 +228,7 @@ export async function renderSettings(container) {
 
   // 2. Backup, Export & Share
   const backupCard = document.createElement('section');
-  backupCard.className = 'card';
+  backupCard.className = 'card settings-card settings-backup-card';
   const bh2 = document.createElement('h2');
   bh2.textContent = 'Backup & Share';
   backupCard.appendChild(bh2);
@@ -242,14 +239,11 @@ export async function renderSettings(container) {
   addRow(backupCard, 'Last Backup', lastStr);
 
   const btnStack = document.createElement('div');
-  btnStack.style.display = 'flex';
-  btnStack.style.flexDirection = 'column';
-  btnStack.style.gap = '10px';
-  btnStack.style.marginTop = '12px';
+  btnStack.className = 'settings-action-stack';
 
   const shareBtn = document.createElement('button');
   shareBtn.type = 'button';
-  shareBtn.className = 'btn btn-primary';
+  shareBtn.className = 'btn btn-primary settings-action-button';
   shareBtn.textContent = 'Share my word list (for partner)';
   shareBtn.onclick = async () => {
     try {
@@ -269,7 +263,7 @@ export async function renderSettings(container) {
 
   const exportJsonBtn = document.createElement('button');
   exportJsonBtn.type = 'button';
-  exportJsonBtn.className = 'btn';
+  exportJsonBtn.className = 'btn settings-action-button';
   exportJsonBtn.textContent = 'Export Full Backup (JSON)';
   exportJsonBtn.onclick = async () => {
     try {
@@ -290,7 +284,7 @@ export async function renderSettings(container) {
 
   const exportCsvBtn = document.createElement('button');
   exportCsvBtn.type = 'button';
-  exportCsvBtn.className = 'btn';
+  exportCsvBtn.className = 'btn settings-action-button';
   exportCsvBtn.textContent = 'Export Words (CSV)';
   exportCsvBtn.onclick = async () => {
     try {
@@ -309,12 +303,12 @@ export async function renderSettings(container) {
   };
 
   const importLabel = document.createElement('label');
-  importLabel.className = 'btn';
+  importLabel.className = 'btn settings-action-button settings-import-label';
   importLabel.textContent = 'Import JSON or CSV (Merge)';
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.accept = '.json,.csv,application/json,text/csv';
-  fileInput.style.display = 'none';
+  fileInput.className = 'settings-file-input';
   fileInput.onchange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -367,18 +361,15 @@ export async function renderSettings(container) {
 
   if (pendingImport) {
     const prevBox = document.createElement('div');
-    prevBox.className = 'banner banner-success';
-    prevBox.style.marginTop = '12px';
+    prevBox.className = 'banner banner-success settings-import-preview';
     const msg = document.createElement('div');
     msg.textContent = `Preview: ${pendingImport.newCount} new, ${pendingImport.existingCount} already exist.`;
     const row = document.createElement('div');
-    row.style.display = 'flex';
-    row.style.gap = '8px';
-    row.style.marginTop = '8px';
+    row.className = 'settings-import-actions';
 
     const confirmBtn = document.createElement('button');
     confirmBtn.type = 'button';
-    confirmBtn.className = 'btn btn-primary btn-sm';
+    confirmBtn.className = 'btn btn-primary btn-sm settings-confirm-import';
     confirmBtn.textContent = 'Confirm Import';
     confirmBtn.onclick = async () => {
       try {
@@ -401,7 +392,7 @@ export async function renderSettings(container) {
 
     const cancelBtn = document.createElement('button');
     cancelBtn.type = 'button';
-    cancelBtn.className = 'btn btn-sm';
+    cancelBtn.className = 'btn btn-sm settings-cancel-import';
     cancelBtn.textContent = 'Cancel';
     cancelBtn.onclick = () => {
       pendingImport = null;
@@ -417,7 +408,7 @@ export async function renderSettings(container) {
 
   // 3. Diagnostics
   const infoCard = document.createElement('section');
-  infoCard.className = 'card';
+  infoCard.className = 'card settings-card settings-diagnostics-card';
   const h2 = document.createElement('h2');
   h2.textContent = 'Diagnostics';
   infoCard.appendChild(h2);
@@ -445,7 +436,7 @@ export async function renderSettings(container) {
   }
 
   const note = document.createElement('p');
-  note.className = 'muted';
+  note.className = 'muted settings-ios-note';
   note.textContent =
     'Note: On iOS, Safari and the installed Home Screen app have separate storage. Always use the installed app for your real word list.';
   infoCard.appendChild(note);
@@ -455,14 +446,13 @@ export async function renderSettings(container) {
   const errs = getErrorLog();
   if (errs.length > 0) {
     const errCard = document.createElement('section');
-    errCard.className = 'card';
+    errCard.className = 'card settings-card settings-log-card';
     const eh2 = document.createElement('h2');
     eh2.textContent = `Error Log (${errs.length})`;
     errCard.appendChild(eh2);
     for (const e of errs.slice(0, 5)) {
       const p = document.createElement('p');
-      p.className = 'muted';
-      p.style.fontSize = '12px';
+      p.className = 'muted settings-log-entry';
       p.textContent = `${e.ts.slice(11, 19)} — ${e.msg}`;
       errCard.appendChild(p);
     }
