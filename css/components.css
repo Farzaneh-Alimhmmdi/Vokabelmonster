@@ -7,6 +7,19 @@
   box-shadow: var(--shadow-sm);
 }
 
+.card h2,
+.card h3 {
+  color: var(--text);
+  letter-spacing: -.018em;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 62%, transparent);
+  outline-offset: 3px;
+}
+
+button:focus:not(:focus-visible) { outline: none; }
+
 .card h2 {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-lg);
@@ -72,6 +85,11 @@
 }
 .btn-primary:active { transform: scale(.98); background: var(--primary-strong); }
 .btn-secondary { background: var(--primary-tint); border-color: transparent; color: var(--primary); }
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--primary) 42%, var(--border)); }
+  .btn-primary:hover:not(:disabled) { border-color: var(--primary-strong); background: var(--primary-strong); }
+  .tab-link:not(.active):hover { color: #F2A05F; }
+}
 .btn-ghost { background: transparent; border-color: transparent; color: var(--primary); }
 .btn-danger { background: var(--danger-tint); border-color: transparent; color: var(--danger); }
 .btn-sm { min-height: var(--tap-target); padding: 0 var(--space-3); font-size: var(--fs-sm); }
