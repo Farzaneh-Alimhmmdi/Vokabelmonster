@@ -1,5 +1,5 @@
 export const DB_NAME = 'vokabelmonster';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 let dbPromise = null;
 
@@ -36,17 +36,54 @@ export function openDB() {
       if (oldVersion < 2) {
         const snapshots = db.createObjectStore('snapshots', { keyPath: 'key' });
         const snapshot = { key: 'before-db-v2', createdAt: Date.now(), stores: {} };
-        for (const name of ['cards', 'reviewLog', 'settings', 'dictCache']) {
-          if (!db.objectStoreNames.contains(name)) continue;
+        const names = ['cards', 'reviewLog', 'settings', 'dictCache'].filter((name) => db.objectStoreNames.contains(name));
+        let remaining = names.length;
+        const saveSnapshot = () => { snapshots.put(snapshot); };
+        for (const name of names) {
           const request = event.target.transaction.objectStore(name).getAll();
           request.onsuccess = () => {
             snapshot.stores[name] = request.result || [];
-            if (Object.keys(snapshot.stores).length === 4) snapshots.put(snapshot);
+            remaining -= 1;
+            if (!remaining) saveSnapshot();
           };
         }
+        if (!remaining) saveSnapshot();
         db.createObjectStore('wordLists', { keyPath: 'id', autoIncrement: true });
         const items = db.createObjectStore('wordListItems', { keyPath: 'id', autoIncrement: true });
         items.createIndex('listId', 'listId', { unique: false });
+      }
+
+      if (oldVersion < 3) {
+        // A v2 database may have been created by a build that never added list stores.
+        // Snapshot existing learning data in the upgrade transaction before repairing
+        // missing stores; existing stores and records are never deleted or replaced.
+        if (!db.objectStoreNames.contains('snapshots')) {
+          db.createObjectStore('snapshots', { keyPath: 'key' });
+        }
+        const snapshots = event.target.transaction.objectStore('snapshots');
+        const snapshot = { key: `before-db-v3-${Date.now()}`, createdAt: Date.now(), stores: {} };
+        const names = ['cards', 'reviewLog', 'settings', 'dictCache'].filter((name) => db.objectStoreNames.contains(name));
+        let remaining = names.length;
+        const saveSnapshot = () => snapshots.put(snapshot);
+        for (const name of names) {
+          const request = event.target.transaction.objectStore(name).getAll();
+          request.onsuccess = () => {
+            snapshot.stores[name] = request.result || [];
+            remaining -= 1;
+            if (!remaining) saveSnapshot();
+          };
+        }
+        if (!remaining) saveSnapshot();
+        if (!db.objectStoreNames.contains('wordLists')) {
+          db.createObjectStore('wordLists', { keyPath: 'id', autoIncrement: true });
+        }
+        if (!db.objectStoreNames.contains('wordListItems')) {
+          const items = db.createObjectStore('wordListItems', { keyPath: 'id', autoIncrement: true });
+          items.createIndex('listId', 'listId', { unique: false });
+        } else {
+          const items = event.target.transaction.objectStore('wordListItems');
+          if (!items.indexNames.contains('listId')) items.createIndex('listId', 'listId', { unique: false });
+        }
       }
     };
 
@@ -345,11 +382,11 @@ export async function createWordList(name, source, items = [], metadata = {}) {
     req.onsuccess = () => resolve({ ...record, id: req.result });
     req.onerror = () => reject(req.error);
   });
-  for (let offset = 0; offset < cleanItems.length; offset += 100) {
+  for (let offset = 0; offset < cleanItems.length; offset += 200) {
     await new Promise((resolve, reject) => {
       const tx = db.transaction('wordListItems', 'readwrite');
       const store = tx.objectStore('wordListItems');
-      cleanItems.slice(offset, offset + 100).forEach((item, index) => {
+      cleanItems.slice(offset, offset + 200).forEach((item, index) => {
         const lemma = String(item.lemma || '').trim();
         if (!lemma) return;
         store.add({
@@ -380,11 +417,11 @@ export async function replaceWordListItems(listId, name, source, items, metadata
       tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
     });
   }
-  for (let offset = 0; offset < cleanItems.length; offset += 100) {
+  for (let offset = 0; offset < cleanItems.length; offset += 200) {
     await new Promise((resolve, reject) => {
       const tx = db.transaction('wordListItems', 'readwrite');
       const store = tx.objectStore('wordListItems');
-      cleanItems.slice(offset, offset + 100).forEach((item, index) => store.add({
+      cleanItems.slice(offset, offset + 200).forEach((item, index) => store.add({
         listId, lemma: String(item.lemma).trim(), article: item.article || null, plural: item.plural || null,
         meaningFa: item.meaningFa || null, meaningEn: item.meaningEn || null, example: item.example || null,
         pos: item.pos || null, topic: item.topic || null, notes: item.notes || null,
