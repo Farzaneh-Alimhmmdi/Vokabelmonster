@@ -1,8 +1,8 @@
 # Vokabelmonster Handoff
 
-- **Project status**: Visual redesign complete; Goethe list import/legacy IndexedDB recovery fix implemented and validated with a 500-entry generated-shape fixture. The actual generated A1 JSON was not present in this checkout.
+- **Project status**: Visual redesign, Goethe import/database recovery, and the 1.4.7 UI polish pass are implemented. The actual generated A1 JSON was not present in this checkout.
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **App version in this branch**: `1.4.6`
+- **App version in this branch**: `1.4.7`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases
@@ -21,7 +21,7 @@ Original feature phases (0–7) and all five visual redesign stages are complete
 ## File map
 - `index.html`: App shell, iOS meta tags, header, bottom tab bar.
 - `manifest.webmanifest`: PWA manifest with relative `./` paths.
-- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.6`) and relative precache URLs.
+- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.7`) and relative precache URLs.
 - `css/app.css`: Mobile-first styles, light/dark mode CSS variables, safe-area insets.
 - `js/version.js`: Single source of truth for `APP_VERSION`.
 - `js/app.js`: Bootstrap, IndexedDB init, SW registration, hash router.
@@ -160,3 +160,8 @@ Verify Stage 5 on iPhone at 375px and 430px in light and dark mode: Stats summar
 - Bumped DB_VERSION to 3. Upgrade snapshots existing cards/review logs/settings/dictionary cache in the upgrade transaction, then safely creates only missing `wordLists`/`wordListItems` stores or the missing listId index; it does not delete/replace stores or card/SRS data.
 - Added explicit Goethe JSON shape validation with field-specific in-app import errors, catches list-progress lookup failures, pages list rows by 50, and saves imports in 200-item IndexedDB transaction chunks with yields between chunks. Added a visible render error card with Back and in-app Settings error logging for route, global, and unhandled-promise failures.
 - New app/cache version is `1.4.6`. Validation includes a generated-shape 500-item fixture, 25 synthetic adds (first 5 + next 20), reopening IndexedDB and checking persistence, a v2-to-v3 migration snapshot/preservation test, 26 Node tests, syntax checks, and `git diff --check`. The user's actual A1 file and its original browser-console error remain unverified until that ignored `/imports` JSON is supplied.
+
+## UI POLISH / FRONTEND-DESIGN SKILL
+- Installed Anthropic's `frontend-design` skill in `.claude/skills/frontend-design/` with its Apache 2.0 license, sourced from `anthropics/skills` on GitHub.
+- Refined the UI as a crisp German-study workbook: forest-green and warm-orange palette, subtle paper texture, sticky chrome, a stronger active tab and search hierarchy, explicit keyboard focus, and responsive light/dark tokens. App/cache version is `1.4.7`.
+- No app logic, routes, card data, or SRS behavior changed.
