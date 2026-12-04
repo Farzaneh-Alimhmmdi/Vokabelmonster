@@ -5,7 +5,7 @@ import {
 } from '../db.js';
 import { lookupWord } from '../dictionary.js';
 import { speakGerman } from '../tts.js';
-import { isWordInDeck, parseWordListText, splitArticle } from '../word-lists.js';
+import { isWordInDeck, parseWordListText, splitArticle, validateGoetheList } from '../word-lists.js';
 
 const LEVELS = [
   { level: 'A1', name: 'Goethe A1 (Start Deutsch 1)', faName: 'مبتدی' },
@@ -143,6 +143,9 @@ function renderLevelLibrary(container, lists, cards, rerender) {
         progress.max = Math.max(1, listItems.length); progress.value = added;
         summary.textContent = `${listItems.length.toLocaleString()} words`;
         status.textContent = `${added.toLocaleString()} / ${listItems.length.toLocaleString()} added`;
+      }).catch((error) => {
+        summary.textContent = 'Could not load this list.';
+        status.textContent = error.message || 'Check IndexedDB and retry.';
       });
       action.append(button('Open list', () => { state.listId = list.id; state.search = ''; state.statusFilter = 'all'; state.topicFilter = 'all'; state.page = 1; rerender(); }, 'btn btn-primary'));
     } else {
@@ -156,18 +159,15 @@ function renderLevelLibrary(container, lists, cards, rerender) {
       const file = picker.files?.[0]; if (!file) return;
       picker.value = '';
       try {
-        const data = JSON.parse(await file.text());
-        if (String(data.level || '').toUpperCase() !== config.level) throw new Error(`This file is not a ${config.level} list.`);
-        const parsedItems = normalizeItems(parseWordListText(JSON.stringify(data)));
-        if (!parsedItems.length) throw new Error('The file contains no list entries.');
-        if (parsedItems.length > 20000) throw new Error('This list is larger than the supported 20,000 entries.');
-        const payload = { level: config.level, name: data.name || config.name, source: data.source || 'Goethe-Institut', items: parsedItems };
+        const data = validateGoetheList(JSON.parse(await file.text()), config.level);
+        const parsedItems = normalizeItems(data.words);
+        const payload = { level: config.level, name: data.name, source: data.source, items: parsedItems };
         if (list) { state.pendingLevelImport = { ...payload, listId: list.id }; rerender(); }
         else {
           await createWordList(payload.name, payload.source, payload.items, { level: payload.level });
           toast(`${payload.items.length} ${config.level} words imported.`); rerender();
         }
-      } catch (error) { toast(`Import failed: ${error.message}`, true); }
+      } catch (error) { toast(`Import failed: ${error.message || String(error)}`, true); }
     };
     action.append(importButton, picker); card.appendChild(action);
     const pending = state.pendingLevelImport;

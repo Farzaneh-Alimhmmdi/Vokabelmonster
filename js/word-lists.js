@@ -142,6 +142,33 @@ function normalizeImportedItem(rawItem, index) {
   };
 }
 
+export function validateGoetheList(data, expectedLevel) {
+  const fail = (message) => { throw new Error(`Invalid Goethe list: ${message}`); };
+  if (!data || typeof data !== 'object' || Array.isArray(data)) fail('expected a JSON object.');
+  for (const field of ['name', 'source', 'level']) {
+    if (typeof data[field] !== 'string' || !data[field].trim()) fail(`"${field}" must be a non-empty string.`);
+  }
+  if (data.level.toUpperCase() !== expectedLevel) fail(`"level" must be "${expectedLevel}".`);
+  if (!Array.isArray(data.words)) fail('"words" must be an array.');
+  if (!data.words.length) fail('"words" must contain at least one word.');
+  if (data.words.length > 20000) fail('"words" cannot contain more than 20,000 entries.');
+
+  const stringFields = ['plural', 'pos', 'example', 'topic', 'notes', 'meaningFa', 'meaningEn'];
+  for (let index = 0; index < data.words.length; index += 1) {
+    const word = data.words[index];
+    const path = `words[${index}]`;
+    if (!word || typeof word !== 'object' || Array.isArray(word)) fail(`${path} must be an object.`);
+    if (typeof word.lemma !== 'string' || !word.lemma.trim()) fail(`${path}.lemma must be a non-empty string.`);
+    if (word.article != null && !['der', 'die', 'das'].includes(String(word.article).toLowerCase())) {
+      fail(`${path}.article must be "der", "die", "das", or null.`);
+    }
+    for (const field of stringFields) {
+      if (word[field] != null && typeof word[field] !== 'string') fail(`${path}.${field} must be a string or null.`);
+    }
+  }
+  return data;
+}
+
 export function parseWordListCsvOrJson(text) {
   return parseWordListText(text);
 }

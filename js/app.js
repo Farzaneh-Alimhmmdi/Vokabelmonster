@@ -54,6 +54,43 @@ function updateHeaderCollapse() {
   if (header) header.classList.toggle('is-collapsed', window.scrollY > HEADER_COLLAPSE_SCROLL);
 }
 
+const errorLog = [];
+let lastSuccessfulRoute = 'search';
+
+export function getErrorLog() {
+  return [...errorLog];
+}
+
+function logAppError(msg) {
+  errorLog.unshift({ ts: new Date().toISOString(), msg: String(msg) });
+  if (errorLog.length > 20) errorLog.pop();
+}
+
+function showErrorBoundary(error, route = getRoute()) {
+  const main = document.getElementById('app-main');
+  if (!main) return;
+  main.innerHTML = '';
+  const card = document.createElement('section');
+  card.className = 'card app-error-boundary';
+  const heading = document.createElement('h2');
+  heading.textContent = 'This screen could not be opened';
+  const message = document.createElement('p');
+  message.className = 'banner banner-error';
+  message.setAttribute('role', 'alert');
+  message.textContent = error?.message || String(error || 'Unknown error');
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'btn btn-primary';
+  back.textContent = 'Back';
+  back.onclick = () => {
+    const target = lastSuccessfulRoute !== route ? lastSuccessfulRoute : 'search';
+    if (getRoute() === target) renderCurrentRoute();
+    else window.location.hash = `#/${target}`;
+  };
+  card.append(heading, message, back);
+  main.appendChild(card);
+}
+
 async function renderCurrentRoute() {
   const route = getRoute();
   const main = document.getElementById('app-main');
@@ -69,35 +106,25 @@ async function renderCurrentRoute() {
 
   try {
     await ROUTES[route](main);
+    lastSuccessfulRoute = route;
     updateReviewDueIndicator();
   } catch (err) {
-    main.innerHTML = '';
-    const card = document.createElement('section');
-    card.className = 'card';
-    const p = document.createElement('p');
-    p.textContent = `Error rendering view: ${err.message}`;
-    card.appendChild(p);
-    main.appendChild(card);
+    logAppError(`Error rendering ${route}: ${err?.message || String(err)}`);
+    showErrorBoundary(err, route);
   }
 }
 
-const errorLog = [];
-
-export function getErrorLog() {
-  return [...errorLog];
-}
-
-function logAppError(msg) {
-  errorLog.unshift({ ts: new Date().toISOString(), msg: String(msg) });
-  if (errorLog.length > 20) errorLog.pop();
-}
-
 window.addEventListener('error', (e) => {
-  logAppError(e.message || 'Unknown error');
+  const location = e.filename ? ` (${e.filename}:${e.lineno || 0}:${e.colno || 0})` : '';
+  const message = `${e.message || 'Unknown error'}${location}`;
+  logAppError(message);
+  showErrorBoundary(new Error(message));
 });
 
 window.addEventListener('unhandledrejection', (e) => {
-  logAppError(e.reason?.message || String(e.reason || 'Unhandled rejection'));
+  const message = e.reason?.message || String(e.reason || 'Unhandled rejection');
+  logAppError(message);
+  showErrorBoundary(e.reason instanceof Error ? e.reason : new Error(message));
 });
 
 function showUpdateToast() {

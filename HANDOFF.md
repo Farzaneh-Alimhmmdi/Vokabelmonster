@@ -1,8 +1,8 @@
 # Vokabelmonster Handoff
 
-- **Project status**: All five visual redesign stages complete; awaiting final iPhone verification.
+- **Project status**: Visual redesign complete; Goethe list import/legacy IndexedDB recovery fix implemented and validated with a 500-entry generated-shape fixture. The actual generated A1 JSON was not present in this checkout.
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **App version in this branch**: `1.4.5`
+- **App version in this branch**: `1.4.6`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases
@@ -21,7 +21,7 @@ Original feature phases (0–7) and all five visual redesign stages are complete
 ## File map
 - `index.html`: App shell, iOS meta tags, header, bottom tab bar.
 - `manifest.webmanifest`: PWA manifest with relative `./` paths.
-- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.5`) and relative precache URLs.
+- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.6`) and relative precache URLs.
 - `css/app.css`: Mobile-first styles, light/dark mode CSS variables, safe-area insets.
 - `js/version.js`: Single source of truth for `APP_VERSION`.
 - `js/app.js`: Bootstrap, IndexedDB init, SW registration, hash router.
@@ -35,7 +35,7 @@ Original feature phases (0–7) and all five visual redesign stages are complete
 - `icons/*`: Monster placeholder PNGs (192, 512, maskable 512, apple-touch-icon 180).
 
 ## Data model & DB version
-- Current DB version: `2` (`vokabelmonster`).
+- Current DB version: `3` (`vokabelmonster`); v3 repairs missing list stores/indexes after snapshotting existing learning data.
 - Stores: `cards` (indexes: `lemmaNorm` unique, `srsDue`, `tags` multiEntry), `reviewLog` (indexes: `cardId`, `ts`), `settings`, `dictCache`, `wordLists`, `wordListItems` (`listId` index), and `snapshots`.
 - DB v2 adds lists without altering card or SRS records. Migration takes an automatic one-time `before-db-v2` snapshot of the v1 stores inside the upgrade transaction.
 - List rows are stored separately from cards; list deletion never removes imported cards. Full JSON backup includes lists/items, and each list can be shared as JSON.
@@ -153,3 +153,10 @@ Verify Stage 5 on iPhone at 375px and 430px in light and dark mode: Stats summar
 - Added tokenized modular `css/screens/stats.css` and `css/screens/settings.css`, both under 300 lines, and precached them. APP_VERSION and cache version are `1.4.5`.
 - Validation: `node --test tests/*.test.mjs`, JavaScript syntax checks, and `git diff --check` passed. Physical iPhone validation is pending.
 - All five visual redesign stages are implemented; no stages remain after final device verification.
+
+## GOETHE A1 BLANK-SCREEN / DATABASE RECOVERY FIX
+- The repository did not contain `/imports/` or an A1 JSON file during reproduction; the local server returned 404 for `/imports/goethe-a1.json`. The generated envelope in `tools/goethe-list-parser.mjs` is `{name, source, level, words}` and the app expects entries with `lemma` and optional `article`, `plural`, `pos`, `example`, `topic` (plus supported optional notes/meanings).
+- Reproduced the legacy IndexedDB failure scenario: a v2 database without the list stores throws `NotFoundError: No objectStore named wordLists in this database` when `getAllWordLists()` opens a transaction (`js/db.js`, previously around line 307; current code creates stores during v3 migration). The earlier upgrade branch only ran when `oldVersion < 2`, so a v2 database missing those stores never repaired them.
+- Bumped DB_VERSION to 3. Upgrade snapshots existing cards/review logs/settings/dictionary cache in the upgrade transaction, then safely creates only missing `wordLists`/`wordListItems` stores or the missing listId index; it does not delete/replace stores or card/SRS data.
+- Added explicit Goethe JSON shape validation with field-specific in-app import errors, catches list-progress lookup failures, pages list rows by 50, and saves imports in 200-item IndexedDB transaction chunks with yields between chunks. Added a visible render error card with Back and in-app Settings error logging for route, global, and unhandled-promise failures.
+- New app/cache version is `1.4.6`. Validation includes a generated-shape 500-item fixture, 25 synthetic adds (first 5 + next 20), reopening IndexedDB and checking persistence, a v2-to-v3 migration snapshot/preservation test, 26 Node tests, syntax checks, and `git diff --check`. The user's actual A1 file and its original browser-console error remain unverified until that ignored `/imports` JSON is supplied.
