@@ -61,6 +61,10 @@ export async function renderSettings(container) {
   container.classList.add('settings-screen');
   container.innerHTML = '';
   const rerender = () => renderSettings(container);
+  const pageTitle = document.createElement('h1');
+  pageTitle.className = 'screen-title settings-page-title';
+  pageTitle.textContent = 'Settings';
+  container.appendChild(pageTitle);
 
   if (settingsBanner) {
     const b = document.createElement('div');
@@ -73,7 +77,7 @@ export async function renderSettings(container) {
   const limitsCard = document.createElement('section');
   limitsCard.className = 'card settings-card settings-study-card';
   const lh2 = document.createElement('h2');
-  lh2.textContent = 'Study Settings';
+  lh2.textContent = 'Study routine';
   limitsCard.appendChild(lh2);
 
   const [newPerDay, maxReviewsPerDay, dailyGoal, lastBackup, dictMode] = await Promise.all([
@@ -102,7 +106,7 @@ export async function renderSettings(container) {
 
   const fNew = makeNumField('New cards per day', newPerDay);
   const fMax = makeNumField('Max reviews per day', maxReviewsPerDay);
-  const fGoal = makeNumField('Daily goal (ring)', dailyGoal);
+  const fGoal = makeNumField('Daily goal', dailyGoal);
 
   const saveBtn = document.createElement('button');
   saveBtn.type = 'submit';
@@ -132,7 +136,7 @@ export async function renderSettings(container) {
   const dictCard = document.createElement('section');
   dictCard.className = 'card settings-card settings-dictionary-card';
   const dh2 = document.createElement('h2');
-  dh2.textContent = 'Dictionary Mode';
+  dh2.textContent = 'Dictionary';
   dictCard.appendChild(dh2);
 
   let hasOfflineFile = false;
@@ -149,10 +153,12 @@ export async function renderSettings(container) {
     { id: 'offline', label: 'Offline', desc: 'فقط فایل داخل اپ' },
     { id: 'auto', label: 'Auto', desc: 'اول فایل داخل اپ، بعد اینترنت' },
   ];
+  const modesRow = document.createElement('div');
+  modesRow.className = 'settings-mode-options';
 
   for (const m of modes) {
     const row = document.createElement('label');
-    row.className = 'kv-row settings-mode-row';
+    row.className = `kv-row settings-mode-row${effectiveMode === m.id ? ' is-selected' : ''}`;
 
     const left = document.createElement('div');
     left.className = 'settings-mode-copy';
@@ -180,8 +186,9 @@ export async function renderSettings(container) {
     };
 
     row.append(left, radio);
-    dictCard.appendChild(row);
+    modesRow.appendChild(row);
   }
+  dictCard.appendChild(modesRow);
 
   if (!hasOfflineFile) {
     const warn = document.createElement('p');
@@ -230,7 +237,7 @@ export async function renderSettings(container) {
   const backupCard = document.createElement('section');
   backupCard.className = 'card settings-card settings-backup-card';
   const bh2 = document.createElement('h2');
-  bh2.textContent = 'Backup & Share';
+  bh2.textContent = 'Backup & restore';
   backupCard.appendChild(bh2);
 
   const lastStr = lastBackup
@@ -264,7 +271,7 @@ export async function renderSettings(container) {
   const exportJsonBtn = document.createElement('button');
   exportJsonBtn.type = 'button';
   exportJsonBtn.className = 'btn settings-action-button';
-  exportJsonBtn.textContent = 'Export Full Backup (JSON)';
+  exportJsonBtn.textContent = 'Export backup (JSON)';
   exportJsonBtn.onclick = async () => {
     try {
       const data = await exportFullBackup();
@@ -304,7 +311,7 @@ export async function renderSettings(container) {
 
   const importLabel = document.createElement('label');
   importLabel.className = 'btn settings-action-button settings-import-label';
-  importLabel.textContent = 'Import JSON or CSV (Merge)';
+  importLabel.textContent = 'Import backup (JSON / CSV)';
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.accept = '.json,.csv,application/json,text/csv';
@@ -409,12 +416,15 @@ export async function renderSettings(container) {
   // 3. Diagnostics
   const infoCard = document.createElement('section');
   infoCard.className = 'card settings-card settings-diagnostics-card';
-  const h2 = document.createElement('h2');
-  h2.textContent = 'Diagnostics';
-  infoCard.appendChild(h2);
+  const diagnostics = document.createElement('details');
+  diagnostics.className = 'settings-diagnostics-details';
+  const diagnosticsTitle = document.createElement('summary');
+  diagnosticsTitle.textContent = 'Diagnostics';
+  diagnostics.appendChild(diagnosticsTitle);
+  const diagnosticsContent = document.createElement('div');
+  diagnosticsContent.className = 'settings-diagnostics-content';
 
-  addRow(infoCard, 'App Version', `v${APP_VERSION}`);
-  addRow(infoCard, 'Network', navigator.onLine ? 'Online' : 'Offline');
+  addRow(diagnosticsContent, 'Network', navigator.onLine ? 'Online' : 'Offline');
 
   let persistText = 'Unsupported';
   if (navigator.storage && navigator.storage.persisted) {
@@ -425,22 +435,23 @@ export async function renderSettings(container) {
       persistText = 'Unknown';
     }
   }
-  addRow(infoCard, 'Storage Persistence', persistText);
+  addRow(diagnosticsContent, 'Storage Persistence', persistText);
 
   try {
     const counts = await getStoreCounts();
-    addRow(infoCard, 'IndexedDB', `${DB_NAME} (v${DB_VERSION}) OK`);
-    addRow(infoCard, 'Cards stored', String(counts.cards));
+    addRow(diagnosticsContent, 'IndexedDB', `${DB_NAME} (v${DB_VERSION}) OK`);
+    addRow(diagnosticsContent, 'Cards stored', String(counts.cards));
   } catch (err) {
-    addRow(infoCard, 'IndexedDB', `Error: ${err.message}`);
+    addRow(diagnosticsContent, 'IndexedDB', `Error: ${err.message}`);
   }
 
   const note = document.createElement('p');
   note.className = 'muted settings-ios-note';
   note.textContent =
     'Note: On iOS, Safari and the installed Home Screen app have separate storage. Always use the installed app for your real word list.';
-  infoCard.appendChild(note);
-
+  diagnosticsContent.appendChild(note);
+  diagnostics.appendChild(diagnosticsContent);
+  infoCard.appendChild(diagnostics);
   container.appendChild(infoCard);
 
   const errs = getErrorLog();
@@ -458,4 +469,9 @@ export async function renderSettings(container) {
     }
     container.appendChild(errCard);
   }
+
+  const versionRow = document.createElement('div');
+  versionRow.className = 'settings-version';
+  addRow(versionRow, 'App version', `v${APP_VERSION}`);
+  container.appendChild(versionRow);
 }

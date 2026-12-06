@@ -24,6 +24,7 @@ const DEFAULT_TAGS = [
 let state = {
   search: '',
   activeTag: 'ALL',
+  activeState: 'ALL',
   editingCard: null,
   showForm: false,
   banner: null,
@@ -309,7 +310,7 @@ export async function renderWords(container) {
   topRow.className = 'row-between';
   const title = document.createElement('h2');
   title.className = 'words-title';
-  title.textContent = `Words (${cards.length})`;
+  title.textContent = 'My words';
 
   const addBtn = document.createElement('button');
   addBtn.type = 'button';
@@ -361,6 +362,10 @@ export async function renderWords(container) {
 
   topRow.append(title, btnGroup);
   topCard.appendChild(topRow);
+  const wordsCount = document.createElement('p');
+  wordsCount.className = 'words-count';
+  wordsCount.textContent = `${cards.length.toLocaleString()} ${cards.length === 1 ? 'word' : 'words'}`;
+  topCard.appendChild(wordsCount);
 
   renderBanner(topCard);
 
@@ -381,7 +386,13 @@ export async function renderWords(container) {
   searchIcon.setAttribute('aria-hidden', 'true');
   searchIcon.classList.add('words-search-icon');
   searchIcon.innerHTML = '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>';
-  searchWrap.append(searchIcon, searchInput);
+  const clearSearch = document.createElement('button');
+  clearSearch.type = 'button';
+  clearSearch.className = 'words-search-clear';
+  clearSearch.setAttribute('aria-label', 'Clear word search');
+  clearSearch.textContent = '×';
+  clearSearch.hidden = !searchInput.value;
+  searchWrap.append(searchIcon, searchInput, clearSearch);
   topCard.appendChild(searchWrap);
 
   const listContainer = document.createElement('div');
@@ -391,6 +402,8 @@ export async function renderWords(container) {
     listContainer.innerHTML = '';
     const q = state.search.trim().toLowerCase();
     const filtered = cards.filter((c) => {
+      const cardState = c.srs?.state || 'new';
+      if (state.activeState !== 'ALL' && cardState !== state.activeState.toLowerCase()) return false;
       if (state.activeTag !== 'ALL' && !(c.tags || []).includes(state.activeTag)) {
         return false;
       }
@@ -545,7 +558,13 @@ export async function renderWords(container) {
         };
         actions.appendChild(delBtn);
       }
-      item.appendChild(actions);
+      const manage = document.createElement('details');
+      manage.className = 'word-manage';
+      manage.open = state.confirmDeleteId === card.id;
+      const manageSummary = document.createElement('summary');
+      manageSummary.textContent = 'Manage word';
+      manage.append(manageSummary, actions);
+      item.appendChild(manage);
       listCard.appendChild(item);
     }
 
@@ -572,41 +591,59 @@ export async function renderWords(container) {
     }, 400);
   };
 
+  clearSearch.onclick = () => {
+    clearTimeout(wordsDebounce);
+    searchInput.value = '';
+    clearSearch.hidden = true;
+    state.search = '';
+    renderListOnly();
+    searchInput.focus();
+  };
+
   searchInput.addEventListener('input', (e) => {
+    clearSearch.hidden = !e.target.value;
     if (e.isComposing) return;
     triggerFilter(e.target.value);
   });
 
   searchInput.addEventListener('compositionend', (e) => {
+    clearSearch.hidden = !e.target.value;
     triggerFilter(e.target.value);
   });
 
-  // Tag filter chips
-  const usedTags = new Set(['A1', 'A2', 'B1']);
-  for (const c of cards) {
-    for (const t of c.tags || []) usedTags.add(t);
+  const statusFilters = document.createElement('div');
+  statusFilters.className = 'chips-row words-filter-row';
+  for (const [label, value] of [['All', 'ALL'], ['New', 'NEW'], ['Learning', 'LEARNING'], ['Review', 'REVIEW']]) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `chip ${state.activeState === value ? 'active' : ''}`;
+    chip.textContent = label;
+    chip.onclick = () => { state.activeState = value; rerender(); };
+    statusFilters.appendChild(chip);
   }
+  topCard.appendChild(statusFilters);
+
+  const usedTags = new Set();
+  for (const c of cards) for (const tag of c.tags || []) usedTags.add(tag);
   if (usedTags.size > 0) {
-    const filterRow = document.createElement('div');
-    filterRow.className = 'chips-row words-filter-row';
-
-    const makeFilterChip = (label, value) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `chip ${state.activeTag === value ? 'active' : ''}`;
-      btn.textContent = label;
-      btn.onclick = () => {
-        state.activeTag = value;
-        rerender();
-      };
-      return btn;
+    const tagDetails = document.createElement('details');
+    tagDetails.className = 'words-tag-filter';
+    const tagSummary = document.createElement('summary');
+    tagSummary.textContent = state.activeTag === 'ALL' ? 'Filter by tag' : `Tag: ${state.activeTag}`;
+    const tagRow = document.createElement('div');
+    tagRow.className = 'chips-row words-tag-row';
+    const addTagChip = (label, value) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `chip ${state.activeTag === value ? 'active' : ''}`;
+      chip.textContent = label;
+      chip.onclick = () => { state.activeTag = value; rerender(); };
+      tagRow.appendChild(chip);
     };
-
-    filterRow.appendChild(makeFilterChip('All', 'ALL'));
-    for (const t of Array.from(usedTags).sort()) {
-      filterRow.appendChild(makeFilterChip(t, t));
-    }
-    topCard.appendChild(filterRow);
+    addTagChip('All tags', 'ALL');
+    for (const tag of [...usedTags].sort()) addTagChip(tag, tag);
+    tagDetails.append(tagSummary, tagRow);
+    topCard.appendChild(tagDetails);
   }
 
   container.appendChild(topCard);

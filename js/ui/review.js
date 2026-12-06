@@ -135,6 +135,11 @@ export async function renderReview(container) {
     return;
   }
 
+  const pageTitle = document.createElement('h1');
+  pageTitle.className = 'screen-title review-page-title';
+  pageTitle.textContent = 'Review';
+  container.appendChild(pageTitle);
+
   // Keep the session tally playful: cards are eaten, not measured with a progress bar.
   const isChewing = reviewState.isChewing;
   reviewState.isChewing = false;
@@ -226,7 +231,13 @@ export async function renderReview(container) {
 
   const biteTally = document.createElement('div');
   biteTally.className = 'review-bites';
-  biteTally.textContent = `${reviewState.reviewedCount} ${reviewState.reviewedCount === 1 ? 'word' : 'words'} gobbled this session`;
+  const biteNumber = document.createElement('strong');
+  biteNumber.className = 'review-bites-count';
+  biteNumber.textContent = String(isHungry ? reviewState.queue.length : reviewState.reviewedCount);
+  const biteLabel = document.createElement('span');
+  biteLabel.className = 'review-bites-label';
+  biteLabel.textContent = isHungry ? 'words to full' : 'words gobbled';
+  biteTally.append(biteNumber, biteLabel);
 
   monsterText.append(deMsg, faMsg, biteTally);
   monsterBar.append(monsterFigure, monsterText);
@@ -566,6 +577,7 @@ export async function renderReview(container) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `${b.cls} review-rating-button`;
+    btn.dataset.rating = b.label.toLowerCase();
     btn.disabled = reviewState.isSaving;
     btn.textContent = `${b.label} (${formatInterval(preview.interval)})`;
     btn.onclick = () => applyRating(card, b.rating, rerender);

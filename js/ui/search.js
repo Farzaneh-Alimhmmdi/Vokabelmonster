@@ -179,7 +179,7 @@ function renderResults(resultsContainer) {
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'btn btn-primary search-add-button';
-    addBtn.textContent = '+ Add to my list';
+    addBtn.textContent = 'Add to my words  ›';
     addBtn.onclick = () => {
       setPendingPrefill(r);
       window.location.hash = '#/words';
@@ -261,7 +261,7 @@ export function renderSearch(container) {
   searchCard.className = 'card search-panel';
 
   const h2 = document.createElement('h2');
-  h2.textContent = 'Dictionary Search';
+  h2.textContent = 'German vocabulary';
   searchCard.appendChild(h2);
 
   const form = document.createElement('form');
@@ -284,10 +284,32 @@ export function renderSearch(container) {
   searchIcon.setAttribute('aria-hidden', 'true');
   searchIcon.classList.add('search-icon');
   searchIcon.innerHTML = '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>';
-  inputWrap.append(searchIcon, input);
+  const clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'search-clear';
+  clearBtn.setAttribute('aria-label', 'Clear search');
+  clearBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  clearBtn.hidden = !input.value;
+  inputWrap.append(searchIcon, input, clearBtn);
 
   const resultsContainer = document.createElement('div');
   resultsContainer.className = 'search-results';
+
+  clearBtn.onclick = () => {
+    clearTimeout(debounceTimer);
+    activeController?.abort();
+    searchState.query = '';
+    searchState.loading = false;
+    searchState.error = null;
+    searchState.result = null;
+    searchState.suggestions = [];
+    searchState.fromCache = false;
+    searchState.alreadyInList = false;
+    input.value = '';
+    clearBtn.hidden = true;
+    renderResults(resultsContainer);
+    input.focus();
+  };
 
   const scheduleSearch = (val) => {
     searchState.query = val.trim();
@@ -298,11 +320,13 @@ export function renderSearch(container) {
   };
 
   input.addEventListener('input', (e) => {
+    clearBtn.hidden = !e.target.value;
     if (e.isComposing) return;
     scheduleSearch(e.target.value);
   });
 
   input.addEventListener('compositionend', (e) => {
+    clearBtn.hidden = !e.target.value;
     scheduleSearch(e.target.value);
   });
 
