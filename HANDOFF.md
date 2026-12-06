@@ -2,7 +2,7 @@
 
 - **Project status**: Visual redesign, Goethe import/database recovery, and the 1.4.7 UI polish pass are implemented. The actual generated A1 JSON was not present in this checkout.
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **App version in this branch**: `1.4.7`
+- **App version in this branch**: `1.4.8`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases

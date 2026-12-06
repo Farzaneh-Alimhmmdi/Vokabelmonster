@@ -10,6 +10,9 @@
   --primary: #14563B;
   --primary-strong: #0F432F;
   --primary-tint: #DFEDE2;
+  --nav-bg: #14563B;
+  --nav-text: #FFF9EF;
+  --nav-active: #F2A05F;
   --accent: #C75B26;
   --accent-strong: #A9471A;
   --accent-soft: #F8E4D5;
@@ -118,6 +121,9 @@
     --primary: #72B88B;
     --primary-strong: #8BC99D;
     --primary-tint: #294335;
+    --nav-bg: #14563B;
+    --nav-text: #FFF9EF;
+    --nav-active: #F2A05F;
     --accent: #E58B53;
     --accent-strong: #F0A16B;
     --accent-soft: #493324;

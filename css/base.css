@@ -105,7 +105,7 @@ button { font: inherit; }
   left: 0;
   height: var(--tab-safe-height);
   padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: var(--primary);
+  background: var(--nav-bg);
   border: 0;
   border-radius: 0;
   box-shadow: 0 -4px 18px rgba(20, 50, 34, .18);
@@ -130,7 +130,7 @@ button { font: inherit; }
   justify-content: center;
   gap: 3px;
   border-radius: var(--radius-tab);
-  color: color-mix(in srgb, var(--on-primary) 90%, transparent);
+  color: color-mix(in srgb, var(--nav-text) 90%, transparent);
   font-size: var(--tab-label-size);
   font-weight: 600;
   line-height: 1.15;
@@ -142,7 +142,7 @@ button { font: inherit; }
 
 .tab-link.active {
   background: transparent;
-  color: #F2A05F;
+  color: var(--nav-active);
   box-shadow: none;
   animation: tab-activate 180ms var(--ease) both;
 }
@@ -177,7 +177,7 @@ button { font: inherit; }
   right: calc(50% - 18px);
   width: var(--due-dot-size);
   height: var(--due-dot-size);
-  border: 1px solid var(--primary);
+  border: 1px solid var(--nav-bg);
   border-radius: var(--radius-pill);
   background: #F2A05F;
 }
