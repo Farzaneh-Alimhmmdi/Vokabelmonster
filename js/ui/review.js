@@ -154,6 +154,15 @@ export async function renderReview(container) {
 
   const btnGroup = document.createElement('div');
   btnGroup.className = 'review-toolbar-actions';
+  const optionsMenu = document.createElement('details');
+  optionsMenu.className = 'review-options-menu';
+  const optionsSummary = document.createElement('summary');
+  optionsSummary.setAttribute('aria-label', 'Review options');
+  optionsSummary.textContent = '•••';
+  const optionsContent = document.createElement('div');
+  optionsContent.className = 'review-options-content';
+  optionsMenu.append(optionsSummary, optionsContent);
+  btnGroup.appendChild(optionsMenu);
 
   if (reviewState.lastAction) {
     const undoBtn = document.createElement('button');
@@ -182,7 +191,7 @@ export async function renderReview(container) {
         rerender();
       }
     };
-    btnGroup.appendChild(undoBtn);
+    optionsContent.appendChild(undoBtn);
   }
 
   const refreshBtn = document.createElement('button');
@@ -195,7 +204,7 @@ export async function renderReview(container) {
     await loadQueue();
     rerender();
   };
-  btnGroup.appendChild(refreshBtn);
+  optionsContent.appendChild(refreshBtn);
 
   topBar.append(countBadge, btnGroup);
   container.appendChild(topBar);
@@ -265,7 +274,7 @@ export async function renderReview(container) {
     };
     modesRow.appendChild(chip);
   }
-  container.appendChild(modesRow);
+  optionsContent.appendChild(modesRow);
 
   if (reviewState.queue.length === 0) {
     const doneCard = document.createElement('section');
@@ -313,7 +322,7 @@ export async function renderReview(container) {
   speakBtn.type = 'button';
   speakBtn.className = 'btn btn-sm review-pronounce';
   speakBtn.setAttribute('aria-label', 'Pronounce word');
-  speakBtn.textContent = '🔊';
+  speakBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg>';
   speakBtn.onclick = () =>
     speakGerman(card.article ? `${card.article} ${card.lemma}` : card.lemma);
 
@@ -571,6 +580,12 @@ export async function renderReview(container) {
     { label: 'Easy', rating: RATING.EASY, cls: 'btn' },
   ];
 
+  const ratingIcons = {
+    again: '<path d="M3 11a9 9 0 1 1 2.2 6"/><path d="M3 4v7h7"/>',
+    hard: '<path d="M3 12h18"/><path d="M6 8v8M4 9v6M18 8v8M20 9v6"/>',
+    good: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
+    easy: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3z"/>',
+  };
   const now = Date.now();
   for (const b of buttons) {
     const preview = schedule(card.srs, b.rating, now);
@@ -579,7 +594,17 @@ export async function renderReview(container) {
     btn.className = `${b.cls} review-rating-button`;
     btn.dataset.rating = b.label.toLowerCase();
     btn.disabled = reviewState.isSaving;
-    btn.textContent = `${b.label} (${formatInterval(preview.interval)})`;
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = ratingIcons[b.label.toLowerCase()];
+    const label = document.createElement('span');
+    label.className = 'review-rating-label';
+    label.textContent = b.label;
+    const interval = document.createElement('span');
+    interval.className = 'review-rating-interval';
+    interval.textContent = formatInterval(preview.interval);
+    btn.append(icon, label, interval);
     btn.onclick = () => applyRating(card, b.rating, rerender);
     ratingsGrid.appendChild(btn);
   }

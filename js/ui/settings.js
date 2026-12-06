@@ -111,7 +111,11 @@ export async function renderSettings(container) {
   const saveBtn = document.createElement('button');
   saveBtn.type = 'submit';
   saveBtn.className = 'btn btn-primary settings-save-button';
-  saveBtn.textContent = 'Save Settings';
+  saveBtn.textContent = 'Save settings';
+  saveBtn.hidden = true;
+  for (const field of [fNew, fMax, fGoal]) {
+    field.inp.addEventListener('input', () => { saveBtn.hidden = false; });
+  }
 
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -153,49 +157,52 @@ export async function renderSettings(container) {
     { id: 'offline', label: 'Offline', desc: 'فقط فایل داخل اپ' },
     { id: 'auto', label: 'Auto', desc: 'اول فایل داخل اپ، بعد اینترنت' },
   ];
-  const modesRow = document.createElement('div');
-  modesRow.className = 'settings-mode-options';
-
-  for (const m of modes) {
+  const makeModeRow = (mode) => {
     const row = document.createElement('label');
-    row.className = `kv-row settings-mode-row${effectiveMode === m.id ? ' is-selected' : ''}`;
-
+    row.className = `kv-row settings-mode-row${effectiveMode === mode.id ? ' is-selected' : ''}`;
+    row.dataset.mode = mode.id;
     const left = document.createElement('div');
     left.className = 'settings-mode-copy';
     const title = document.createElement('div');
     title.className = 'settings-mode-title';
-    title.textContent = m.label;
+    title.textContent = mode.label;
     const desc = document.createElement('div');
     desc.className = 'muted settings-mode-description';
     desc.dir = 'rtl';
-    desc.textContent = m.desc;
+    desc.textContent = mode.desc;
     left.append(title, desc);
-
     const radio = document.createElement('input');
     radio.type = 'radio';
     radio.name = 'dictMode';
-    radio.value = m.id;
-    radio.checked = effectiveMode === m.id;
-    if (!hasOfflineFile && m.id !== 'online') {
-      radio.disabled = true;
-    }
+    radio.value = mode.id;
+    radio.checked = effectiveMode === mode.id;
+    if (!hasOfflineFile && mode.id !== 'online') radio.disabled = true;
     radio.onchange = async () => {
-      await setSetting('dictMode', m.id);
-      settingsBanner = { type: 'success', text: `Dictionary mode: ${m.label}` };
+      await setSetting('dictMode', mode.id);
+      settingsBanner = { type: 'success', text: `Dictionary mode: ${mode.label}` };
       rerender();
     };
-
     row.append(left, radio);
-    modesRow.appendChild(row);
-  }
+    return row;
+  };
+  const modesRow = document.createElement('div');
+  modesRow.className = 'settings-mode-options';
+  for (const mode of modes.filter((item) => item.id !== 'auto')) modesRow.appendChild(makeModeRow(mode));
   dictCard.appendChild(modesRow);
+
+  const advancedModes = document.createElement('details');
+  advancedModes.className = 'settings-mode-advanced';
+  advancedModes.open = effectiveMode === 'auto';
+  const advancedSummary = document.createElement('summary');
+  advancedSummary.textContent = effectiveMode === 'auto' ? 'Auto mode selected' : 'More dictionary modes';
+  advancedModes.append(advancedSummary, makeModeRow(modes.find((mode) => mode.id === 'auto')));
 
   if (!hasOfflineFile) {
     const warn = document.createElement('p');
     warn.className = 'muted settings-offline-warning';
     warn.dir = 'rtl';
     warn.textContent = 'فایل آفلاین data/de-dict.json موجود نیست؛ حالت‌های offline و auto غیرفعال هستند.';
-    dictCard.appendChild(warn);
+    advancedModes.appendChild(warn);
   }
 
   // Collapsible Dictionary Debug panel
@@ -242,8 +249,7 @@ export async function renderSettings(container) {
 
   const lastStr = lastBackup
     ? new Date(lastBackup).toLocaleDateString()
-    : 'Never (please back up!)';
-  addRow(backupCard, 'Last Backup', lastStr);
+    : 'Never';
 
   const btnStack = document.createElement('div');
   btnStack.className = 'settings-action-stack';
@@ -271,7 +277,7 @@ export async function renderSettings(container) {
   const exportJsonBtn = document.createElement('button');
   exportJsonBtn.type = 'button';
   exportJsonBtn.className = 'btn settings-action-button';
-  exportJsonBtn.textContent = 'Export backup (JSON)';
+  exportJsonBtn.textContent = 'Export backup';
   exportJsonBtn.onclick = async () => {
     try {
       const data = await exportFullBackup();
@@ -311,7 +317,7 @@ export async function renderSettings(container) {
 
   const importLabel = document.createElement('label');
   importLabel.className = 'btn settings-action-button settings-import-label';
-  importLabel.textContent = 'Import backup (JSON / CSV)';
+  importLabel.textContent = 'Import backup';
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.accept = '.json,.csv,application/json,text/csv';
@@ -363,8 +369,17 @@ export async function renderSettings(container) {
   };
   importLabel.appendChild(fileInput);
 
-  btnStack.append(shareBtn, exportJsonBtn, exportCsvBtn, importLabel);
+  btnStack.append(exportJsonBtn, importLabel);
   backupCard.appendChild(btnStack);
+  const moreBackup = document.createElement('details');
+  moreBackup.className = 'settings-more-backup';
+  const moreBackupSummary = document.createElement('summary');
+  moreBackupSummary.textContent = 'More backup options';
+  const moreBackupActions = document.createElement('div');
+  moreBackupActions.className = 'settings-action-stack';
+  moreBackupActions.append(shareBtn, exportCsvBtn);
+  moreBackup.append(moreBackupSummary, moreBackupActions);
+  backupCard.appendChild(moreBackup);
 
   if (pendingImport) {
     const prevBox = document.createElement('div');
@@ -425,6 +440,8 @@ export async function renderSettings(container) {
   diagnosticsContent.className = 'settings-diagnostics-content';
 
   addRow(diagnosticsContent, 'Network', navigator.onLine ? 'Online' : 'Offline');
+  diagnosticsContent.appendChild(advancedModes);
+  addRow(diagnosticsContent, 'Last backup', lastStr);
 
   let persistText = 'Unsupported';
   if (navigator.storage && navigator.storage.persisted) {

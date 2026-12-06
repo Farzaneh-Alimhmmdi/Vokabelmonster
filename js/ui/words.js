@@ -3,8 +3,6 @@ import {
   addCard,
   updateCard,
   deleteCard,
-  exportFullBackup,
-  setSetting,
 } from '../db.js';
 import { speakGerman } from '../tts.js';
 
@@ -308,7 +306,7 @@ export async function renderWords(container) {
 
   const topRow = document.createElement('div');
   topRow.className = 'row-between';
-  const title = document.createElement('h2');
+  const title = document.createElement('h1');
   title.className = 'words-title';
   title.textContent = 'My words';
 
@@ -316,7 +314,8 @@ export async function renderWords(container) {
   addBtn.type = 'button';
   addBtn.className = 'btn btn-primary words-fab';
   addBtn.setAttribute('aria-label', 'Add word');
-  addBtn.textContent = '+';
+  addBtn.textContent = 'اضافه کن +';
+  addBtn.dir = 'rtl';
   addBtn.onclick = () => {
     state.editingCard = null;
     state.showForm = true;
@@ -324,43 +323,7 @@ export async function renderWords(container) {
     rerender();
   };
 
-  const backupBtn = document.createElement('button');
-  backupBtn.type = 'button';
-  backupBtn.className = 'btn btn-sm';
-  backupBtn.textContent = 'Backup now';
-  backupBtn.onclick = async () => {
-    try {
-      const data = await exportFullBackup();
-      const content = JSON.stringify(data, null, 2);
-      const filename = `vokabelmonster-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      const file = new File([content], filename, { type: 'application/json' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ title: 'Vokabelmonster Backup', files: [file] });
-      } else {
-        const blob = new Blob([content], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-      }
-      await setSetting('lastBackupTs', Date.now());
-      setBanner('success', 'Backup created!');
-      rerender();
-    } catch (err) {
-      setBanner('error', `Backup failed: ${err.message}`);
-      rerender();
-    }
-  };
-
-  const btnGroup = document.createElement('div');
-  btnGroup.className = 'words-header-actions';
-  btnGroup.appendChild(backupBtn);
-
-  topRow.append(title, btnGroup);
+  topRow.appendChild(title);
   topCard.appendChild(topRow);
   const wordsCount = document.createElement('p');
   wordsCount.className = 'words-count';
@@ -377,7 +340,7 @@ export async function renderWords(container) {
   searchInput.setAttribute('autocorrect', 'off');
   searchInput.autocapitalize = 'off';
   searchInput.spellcheck = false;
-  searchInput.placeholder = 'Search words, meanings, notes...';
+  searchInput.placeholder = 'Search my words';
   searchInput.value = state.search;
   const searchWrap = document.createElement('div');
   searchWrap.className = 'words-search';
@@ -457,12 +420,6 @@ export async function renderWords(container) {
       const lem = document.createElement('span');
       lem.textContent = card.lemma;
       lemmaWrap.appendChild(lem);
-      if (card.plural) {
-        const pl = document.createElement('span');
-        pl.className = 'word-plural muted';
-        pl.textContent = ` (Pl. ${card.plural})`;
-        lemmaWrap.appendChild(pl);
-      }
       content.appendChild(lemmaWrap);
 
       if (card.meaningFa) {
@@ -481,34 +438,30 @@ export async function renderWords(container) {
 
       const side = document.createElement('div');
       side.className = 'word-row-side';
-      const speakBtn = document.createElement('button');
-      speakBtn.type = 'button';
-      speakBtn.className = 'icon-button words-speaker';
-      speakBtn.setAttribute('aria-label', `Pronounce ${card.lemma}`);
-      speakBtn.textContent = '🔊';
-      speakBtn.onclick = () =>
-        speakGerman(card.article ? `${card.article} ${card.lemma}` : card.lemma);
-      const srsState = card.srs?.state || 'new';
-      const status = document.createElement('span');
-      status.className = `word-status-dot state-${['new', 'learning', 'review'].includes(srsState) ? srsState : 'new'}`;
-      status.setAttribute('aria-label', `Card state: ${srsState}`);
-      side.append(speakBtn, status);
-
+      if (card.plural) {
+        const plural = document.createElement('span');
+        plural.className = 'word-plural';
+        plural.textContent = card.plural;
+        side.appendChild(plural);
+      }
       item.append(kind, content, side);
 
-      if (card.tags && card.tags.length > 0) {
-        const tagsRow = document.createElement('div');
-        tagsRow.className = 'chips-row words-tags';
-        for (const tag of card.tags) {
-          const badge = document.createElement('span');
-          badge.className = 'badge';
-          badge.textContent = tag;
-          tagsRow.appendChild(badge);
-        }
-        item.appendChild(tagsRow);
+      const tagsRow = document.createElement('div');
+      tagsRow.className = 'chips-row words-tags';
+      for (const tag of card.tags || []) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = tag;
+        tagsRow.appendChild(badge);
       }
 
       const actions = document.createElement('div');
+      const speakBtn = document.createElement('button');
+      speakBtn.type = 'button';
+      speakBtn.className = 'btn btn-sm words-speak-action';
+      speakBtn.textContent = 'Pronounce';
+      speakBtn.onclick = () => speakGerman(card.article ? `${card.article} ${card.lemma}` : card.lemma);
+      actions.appendChild(speakBtn);
       actions.className = 'word-actions';
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
@@ -562,8 +515,10 @@ export async function renderWords(container) {
       manage.className = 'word-manage';
       manage.open = state.confirmDeleteId === card.id;
       const manageSummary = document.createElement('summary');
-      manageSummary.textContent = 'Manage word';
+      manageSummary.textContent = '•••';
+      manageSummary.setAttribute('aria-label', `Manage ${card.lemma}`);
       manage.append(manageSummary, actions);
+      if (tagsRow.childElementCount) manage.appendChild(tagsRow);
       item.appendChild(manage);
       listCard.appendChild(item);
     }

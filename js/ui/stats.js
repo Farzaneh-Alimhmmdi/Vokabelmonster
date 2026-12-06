@@ -235,7 +235,11 @@ export async function renderStats(container) {
     row.append(k, v);
     stateCard.appendChild(row);
   }
-  container.appendChild(stateCard);
+  const breakdown = document.createElement('details');
+  breakdown.className = 'stats-breakdown';
+  const breakdownSummary = document.createElement('summary');
+  breakdownSummary.textContent = 'Card breakdown';
+  breakdown.append(breakdownSummary, stateCard);
 
   // 7-day chart
   const chartCard = document.createElement('section');
@@ -264,30 +268,31 @@ export async function renderStats(container) {
     for (const c of difficult.slice(0, 10)) {
       const row = document.createElement('div');
       row.className = 'kv-row stats-difficult-row';
-      const k = document.createElement('div');
-      k.className = 'stats-difficult-lemma';
-      if (c.article) {
-        const article = document.createElement('span');
-        article.className = `article-${c.article}`;
-        article.textContent = c.article;
-        k.appendChild(article);
-      }
+      row.title = `${c.srs.lapses} review lapses`;
+      const article = document.createElement('span');
+      article.className = c.article ? `article-${c.article} stats-difficult-article` : 'stats-difficult-article';
+      article.textContent = c.article || (c.pos || 'word');
+      const main = document.createElement('div');
+      main.className = 'stats-difficult-main';
       const lemma = document.createElement('strong');
       lemma.textContent = c.lemma;
-      k.appendChild(lemma);
+      main.appendChild(lemma);
       if (c.meaningFa) {
         const meaning = document.createElement('span');
         meaning.className = 'stats-difficult-meaning';
         meaning.dir = 'rtl';
         meaning.textContent = c.meaningFa;
-        k.appendChild(meaning);
+        main.appendChild(meaning);
       }
-      const v = document.createElement('span');
-      v.className = 'badge stats-lapse-count';
-      v.textContent = `${c.srs.lapses} lapses`;
-      row.append(k, v);
+      const plural = document.createElement('span');
+      plural.className = 'stats-difficult-plural';
+      plural.textContent = c.plural || '';
+      const lapseCount = document.createElement('span');
+      lapseCount.className = 'stats-lapse-count visually-hidden';
+      lapseCount.textContent = `${c.srs.lapses} lapses`;
+      row.append(article, main, plural, lapseCount);
       diffCard.appendChild(row);
     }
   }
-  container.appendChild(diffCard);
+  container.append(diffCard, breakdown);
 }

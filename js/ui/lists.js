@@ -13,7 +13,7 @@ const LEVELS = [
   { level: 'B1', name: 'Goethe B1', label: 'Intermediate' },
 ];
 const PAGE_SIZE = 50;
-const state = { listId: null, createOpen: false, editingList: false, search: '', statusFilter: 'all', topicFilter: 'all', page: 1, multi: false, selected: new Set(), confirm: null, editingItem: null, parsed: null, busy: false, pendingLevelImport: null };
+const state = { listId: null, createOpen: false, showImportChooser: false, editingList: false, search: '', statusFilter: 'all', topicFilter: 'all', page: 1, multi: false, selected: new Set(), confirm: null, editingItem: null, parsed: null, busy: false, pendingLevelImport: null };
 
 function button(label, action, cls = 'btn btn-sm') {
   const el = document.createElement('button');
@@ -126,22 +126,38 @@ export async function renderLists(container) {
 
   const homeActions = document.createElement('div');
   homeActions.className = 'list-home-actions';
+  const importListButton = button('Import a Goethe list', () => {
+    state.showImportChooser = !state.showImportChooser;
+    rerender();
+  }, 'btn list-global-import');
+  importListButton.setAttribute('aria-expanded', String(state.showImportChooser));
   homeActions.append(
-    button('Import a Goethe list', () => {
-      const importBtn = [...container.querySelectorAll('.level-card-actions button')]
-        .find((el) => /^(Import list|Replace list)/i.test(el.textContent.trim()));
-      if (importBtn) {
-        importBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        importBtn.focus({ preventScroll: true });
-        importBtn.click();
-      }
-    }, 'btn list-global-import'),
+    importListButton,
     button(state.createOpen ? 'Close new list' : 'New list', () => {
       state.createOpen = !state.createOpen;
+      state.showImportChooser = false;
       state.parsed = null;
       rerender();
     }, 'btn btn-primary list-global-new'),
   );
+  if (state.showImportChooser) {
+    const chooser = document.createElement('div');
+    chooser.className = 'list-level-chooser';
+    chooser.setAttribute('role', 'group');
+    chooser.setAttribute('aria-label', 'Choose a Goethe list level');
+    for (const level of LEVELS) {
+      const chooseLevel = button(`${level.level} · ${level.label}`, () => {
+        const picker = container.querySelector(`[data-goethe-level="${level.level}"]`);
+        state.showImportChooser = false;
+        chooser.remove();
+        importListButton.setAttribute('aria-expanded', 'false');
+        if (picker) picker.click();
+        else toast(`${level.level} import is unavailable.`, true);
+      }, 'btn list-level-choice');
+      chooser.appendChild(chooseLevel);
+    }
+    homeActions.appendChild(chooser);
+  }
   container.appendChild(homeActions);
 }
 
@@ -154,9 +170,16 @@ function renderLevelLibrary(container, lists, cards, rerender) {
     const card = document.createElement('article'); card.className = 'card level-card'; card.dataset.level = config.level;
     const icon = document.createElement('span'); icon.className = 'level-icon'; icon.textContent = config.level; icon.setAttribute('aria-hidden', 'true');
     const titleStack = document.createElement('div'); titleStack.className = 'level-title-stack';
-    const name = document.createElement('h3'); name.textContent = config.label;
-    const persianName = document.createElement('span'); persianName.className = 'level-name-fa'; persianName.textContent = list?.name || config.name;
-    titleStack.append(name, persianName);
+    const name = document.createElement('h3');
+    if (list) {
+      const openList = button(config.label, () => {
+        state.listId = list.id; state.search = ''; state.statusFilter = 'all'; state.topicFilter = 'all'; state.page = 1; state.multi = false; state.selected.clear(); state.showImportChooser = false; rerender();
+      }, 'btn level-open-button');
+      name.appendChild(openList);
+    } else {
+      name.textContent = config.label;
+    }
+    titleStack.appendChild(name);
     const titleRow = document.createElement('div'); titleRow.className = 'level-card-heading'; titleRow.append(icon, titleStack); card.appendChild(titleRow);
     const summary = document.createElement('p'); summary.className = 'level-count';
     const progress = document.createElement('div'); progress.className = 'level-progress-ring';
@@ -174,7 +197,6 @@ function renderLevelLibrary(container, lists, cards, rerender) {
     setProgress(0, list?.itemCount || 0);
     const counts = document.createElement('div'); counts.className = 'level-progress-row';
     const status = document.createElement('span'); status.className = 'muted';
-    const action = document.createElement('div'); action.className = 'level-card-actions';
     if (list) {
       getWordListItems(list.id).then((listItems) => {
         const added = listItems.filter((item) => isWordInDeck(item, cards)).length;
@@ -185,15 +207,13 @@ function renderLevelLibrary(container, lists, cards, rerender) {
         summary.textContent = 'Could not load this list.';
         status.textContent = error.message || 'Check IndexedDB and retry.';
       });
-      action.append(button('Open list', () => { state.listId = list.id; state.search = ''; state.statusFilter = 'all'; state.topicFilter = 'all'; state.page = 1; rerender(); }, 'btn btn-primary'));
     } else {
       summary.textContent = 'Not imported yet'; status.textContent = 'Import the official JSON list';
     }
     counts.appendChild(progress);
     card.append(counts, summary, status);
 
-    const picker = document.createElement('input'); picker.type = 'file'; picker.accept = '.json,application/json'; picker.hidden = true;
-    const importButton = button(list ? 'Replace list…' : 'Import list', () => picker.click(), list ? 'btn' : 'btn btn-primary');
+    const picker = document.createElement('input'); picker.type = 'file'; picker.accept = '.json,application/json'; picker.dataset.goetheLevel = config.level; picker.hidden = true;
     picker.onchange = async () => {
       const file = picker.files?.[0]; if (!file) return;
       picker.value = '';
@@ -208,7 +228,7 @@ function renderLevelLibrary(container, lists, cards, rerender) {
         }
       } catch (error) { toast(`Import failed: ${error.message || String(error)}`, true); }
     };
-    action.append(importButton, picker); card.appendChild(action);
+    card.appendChild(picker);
     const pending = state.pendingLevelImport;
     if (pending?.level === config.level && list?.id === pending.listId) {
       const confirm = document.createElement('div'); confirm.className = 'list-confirm level-replace-confirm';
