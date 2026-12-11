@@ -1,4 +1,4 @@
-const CACHE_VERSION = '1.4.7';
+const CACHE_VERSION = '1.5.1';
 const CACHE_NAME = `vokabelmonster-v${CACHE_VERSION}`;
 
 const PRECACHE_PATHS = [
@@ -15,6 +15,13 @@ const PRECACHE_PATHS = [
   './css/screens/review.css',
   './css/screens/stats.css',
   './css/screens/settings.css',
+  './css/screens/mockup-ui.css',
+  './assets/monster-brand.png',
+  './assets/paper-grain.svg',
+  './assets/fonts/noto-naskh-arabic-regular.woff2',
+  './assets/fonts/noto-naskh-arabic-bold.woff2',
+  './assets/monster-hungry.png',
+  './assets/monster-full.png',
   './js/app.js',
   './js/version.js',
   './js/db.js',

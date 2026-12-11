@@ -61,6 +61,10 @@ export async function renderSettings(container) {
   container.classList.add('settings-screen');
   container.innerHTML = '';
   const rerender = () => renderSettings(container);
+  const pageTitle = document.createElement('h1');
+  pageTitle.className = 'screen-title settings-page-title';
+  pageTitle.textContent = 'Settings';
+  container.appendChild(pageTitle);
 
   if (settingsBanner) {
     const b = document.createElement('div');
@@ -73,7 +77,7 @@ export async function renderSettings(container) {
   const limitsCard = document.createElement('section');
   limitsCard.className = 'card settings-card settings-study-card';
   const lh2 = document.createElement('h2');
-  lh2.textContent = 'Study Settings';
+  lh2.textContent = 'Study routine';
   limitsCard.appendChild(lh2);
 
   const [newPerDay, maxReviewsPerDay, dailyGoal, lastBackup, dictMode] = await Promise.all([
@@ -102,12 +106,16 @@ export async function renderSettings(container) {
 
   const fNew = makeNumField('New cards per day', newPerDay);
   const fMax = makeNumField('Max reviews per day', maxReviewsPerDay);
-  const fGoal = makeNumField('Daily goal (ring)', dailyGoal);
+  const fGoal = makeNumField('Daily goal', dailyGoal);
 
   const saveBtn = document.createElement('button');
   saveBtn.type = 'submit';
   saveBtn.className = 'btn btn-primary settings-save-button';
-  saveBtn.textContent = 'Save Settings';
+  saveBtn.textContent = 'Save settings';
+  saveBtn.hidden = true;
+  for (const field of [fNew, fMax, fGoal]) {
+    field.inp.addEventListener('input', () => { saveBtn.hidden = false; });
+  }
 
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -132,7 +140,7 @@ export async function renderSettings(container) {
   const dictCard = document.createElement('section');
   dictCard.className = 'card settings-card settings-dictionary-card';
   const dh2 = document.createElement('h2');
-  dh2.textContent = 'Dictionary Mode';
+  dh2.textContent = 'Dictionary';
   dictCard.appendChild(dh2);
 
   let hasOfflineFile = false;
@@ -149,46 +157,52 @@ export async function renderSettings(container) {
     { id: 'offline', label: 'Offline', desc: 'فقط فایل داخل اپ' },
     { id: 'auto', label: 'Auto', desc: 'اول فایل داخل اپ، بعد اینترنت' },
   ];
-
-  for (const m of modes) {
+  const makeModeRow = (mode) => {
     const row = document.createElement('label');
-    row.className = 'kv-row settings-mode-row';
-
+    row.className = `kv-row settings-mode-row${effectiveMode === mode.id ? ' is-selected' : ''}`;
+    row.dataset.mode = mode.id;
     const left = document.createElement('div');
     left.className = 'settings-mode-copy';
     const title = document.createElement('div');
     title.className = 'settings-mode-title';
-    title.textContent = m.label;
+    title.textContent = mode.label;
     const desc = document.createElement('div');
     desc.className = 'muted settings-mode-description';
     desc.dir = 'rtl';
-    desc.textContent = m.desc;
+    desc.textContent = mode.desc;
     left.append(title, desc);
-
     const radio = document.createElement('input');
     radio.type = 'radio';
     radio.name = 'dictMode';
-    radio.value = m.id;
-    radio.checked = effectiveMode === m.id;
-    if (!hasOfflineFile && m.id !== 'online') {
-      radio.disabled = true;
-    }
+    radio.value = mode.id;
+    radio.checked = effectiveMode === mode.id;
+    if (!hasOfflineFile && mode.id !== 'online') radio.disabled = true;
     radio.onchange = async () => {
-      await setSetting('dictMode', m.id);
-      settingsBanner = { type: 'success', text: `Dictionary mode: ${m.label}` };
+      await setSetting('dictMode', mode.id);
+      settingsBanner = { type: 'success', text: `Dictionary mode: ${mode.label}` };
       rerender();
     };
-
     row.append(left, radio);
-    dictCard.appendChild(row);
-  }
+    return row;
+  };
+  const modesRow = document.createElement('div');
+  modesRow.className = 'settings-mode-options';
+  for (const mode of modes.filter((item) => item.id !== 'auto')) modesRow.appendChild(makeModeRow(mode));
+  dictCard.appendChild(modesRow);
+
+  const advancedModes = document.createElement('details');
+  advancedModes.className = 'settings-mode-advanced';
+  advancedModes.open = effectiveMode === 'auto';
+  const advancedSummary = document.createElement('summary');
+  advancedSummary.textContent = effectiveMode === 'auto' ? 'Auto mode selected' : 'More dictionary modes';
+  advancedModes.append(advancedSummary, makeModeRow(modes.find((mode) => mode.id === 'auto')));
 
   if (!hasOfflineFile) {
     const warn = document.createElement('p');
     warn.className = 'muted settings-offline-warning';
     warn.dir = 'rtl';
     warn.textContent = 'فایل آفلاین data/de-dict.json موجود نیست؛ حالت‌های offline و auto غیرفعال هستند.';
-    dictCard.appendChild(warn);
+    advancedModes.appendChild(warn);
   }
 
   // Collapsible Dictionary Debug panel
@@ -223,20 +237,18 @@ export async function renderSettings(container) {
     }
   }
   details.appendChild(dbgBox);
-  dictCard.appendChild(details);
   container.appendChild(dictCard);
 
   // 2. Backup, Export & Share
   const backupCard = document.createElement('section');
   backupCard.className = 'card settings-card settings-backup-card';
   const bh2 = document.createElement('h2');
-  bh2.textContent = 'Backup & Share';
+  bh2.textContent = 'Backup & restore';
   backupCard.appendChild(bh2);
 
   const lastStr = lastBackup
     ? new Date(lastBackup).toLocaleDateString()
-    : 'Never (please back up!)';
-  addRow(backupCard, 'Last Backup', lastStr);
+    : 'Never';
 
   const btnStack = document.createElement('div');
   btnStack.className = 'settings-action-stack';
@@ -264,7 +276,7 @@ export async function renderSettings(container) {
   const exportJsonBtn = document.createElement('button');
   exportJsonBtn.type = 'button';
   exportJsonBtn.className = 'btn settings-action-button';
-  exportJsonBtn.textContent = 'Export Full Backup (JSON)';
+  exportJsonBtn.textContent = 'Export backup';
   exportJsonBtn.onclick = async () => {
     try {
       const data = await exportFullBackup();
@@ -304,7 +316,7 @@ export async function renderSettings(container) {
 
   const importLabel = document.createElement('label');
   importLabel.className = 'btn settings-action-button settings-import-label';
-  importLabel.textContent = 'Import JSON or CSV (Merge)';
+  importLabel.textContent = 'Import backup';
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.accept = '.json,.csv,application/json,text/csv';
@@ -356,8 +368,17 @@ export async function renderSettings(container) {
   };
   importLabel.appendChild(fileInput);
 
-  btnStack.append(shareBtn, exportJsonBtn, exportCsvBtn, importLabel);
+  btnStack.append(exportJsonBtn, importLabel);
   backupCard.appendChild(btnStack);
+  const moreBackup = document.createElement('details');
+  moreBackup.className = 'settings-more-backup';
+  const moreBackupSummary = document.createElement('summary');
+  moreBackupSummary.textContent = 'More backup options';
+  const moreBackupActions = document.createElement('div');
+  moreBackupActions.className = 'settings-action-stack';
+  moreBackupActions.append(shareBtn, exportCsvBtn);
+  moreBackup.append(moreBackupSummary, moreBackupActions);
+  backupCard.appendChild(moreBackup);
 
   if (pendingImport) {
     const prevBox = document.createElement('div');
@@ -409,12 +430,17 @@ export async function renderSettings(container) {
   // 3. Diagnostics
   const infoCard = document.createElement('section');
   infoCard.className = 'card settings-card settings-diagnostics-card';
-  const h2 = document.createElement('h2');
-  h2.textContent = 'Diagnostics';
-  infoCard.appendChild(h2);
+  const diagnostics = document.createElement('details');
+  diagnostics.className = 'settings-diagnostics-details';
+  const diagnosticsTitle = document.createElement('summary');
+  diagnosticsTitle.textContent = 'Diagnostics';
+  diagnostics.appendChild(diagnosticsTitle);
+  const diagnosticsContent = document.createElement('div');
+  diagnosticsContent.className = 'settings-diagnostics-content';
 
-  addRow(infoCard, 'App Version', `v${APP_VERSION}`);
-  addRow(infoCard, 'Network', navigator.onLine ? 'Online' : 'Offline');
+  addRow(diagnosticsContent, 'Network', navigator.onLine ? 'Online' : 'Offline');
+  diagnosticsContent.append(advancedModes, details);
+  addRow(diagnosticsContent, 'Last backup', lastStr);
 
   let persistText = 'Unsupported';
   if (navigator.storage && navigator.storage.persisted) {
@@ -425,22 +451,23 @@ export async function renderSettings(container) {
       persistText = 'Unknown';
     }
   }
-  addRow(infoCard, 'Storage Persistence', persistText);
+  addRow(diagnosticsContent, 'Storage Persistence', persistText);
 
   try {
     const counts = await getStoreCounts();
-    addRow(infoCard, 'IndexedDB', `${DB_NAME} (v${DB_VERSION}) OK`);
-    addRow(infoCard, 'Cards stored', String(counts.cards));
+    addRow(diagnosticsContent, 'IndexedDB', `${DB_NAME} (v${DB_VERSION}) OK`);
+    addRow(diagnosticsContent, 'Cards stored', String(counts.cards));
   } catch (err) {
-    addRow(infoCard, 'IndexedDB', `Error: ${err.message}`);
+    addRow(diagnosticsContent, 'IndexedDB', `Error: ${err.message}`);
   }
 
   const note = document.createElement('p');
   note.className = 'muted settings-ios-note';
   note.textContent =
     'Note: On iOS, Safari and the installed Home Screen app have separate storage. Always use the installed app for your real word list.';
-  infoCard.appendChild(note);
-
+  diagnosticsContent.appendChild(note);
+  diagnostics.appendChild(diagnosticsContent);
+  infoCard.appendChild(diagnostics);
   container.appendChild(infoCard);
 
   const errs = getErrorLog();
@@ -458,4 +485,9 @@ export async function renderSettings(container) {
     }
     container.appendChild(errCard);
   }
+
+  const versionRow = document.createElement('div');
+  versionRow.className = 'settings-version';
+  addRow(versionRow, 'App version', `v${APP_VERSION}`);
+  container.appendChild(versionRow);
 }
