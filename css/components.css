@@ -88,7 +88,7 @@ button:focus:not(:focus-visible) { outline: none; }
 @media (hover: hover) {
   .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--primary) 42%, var(--border)); }
   .btn-primary:hover:not(:disabled) { border-color: var(--primary-strong); background: var(--primary-strong); }
-  .tab-link:not(.active):hover { color: #F2A05F; }
+  .tab-link:not(.active):hover { color: var(--nav-active); }
 }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--primary); }
 .btn-danger { background: var(--danger-tint); border-color: transparent; color: var(--danger); }

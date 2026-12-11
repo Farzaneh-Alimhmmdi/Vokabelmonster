@@ -117,7 +117,7 @@ function renderResults(resultsContainer) {
   speakBtn.type = 'button';
   speakBtn.className = 'btn btn-sm';
   speakBtn.setAttribute('aria-label', 'Pronounce word');
-  speakBtn.textContent = '🔊';
+  speakBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg>';
   speakBtn.onclick = () => speakGerman(r.article ? `${r.article} ${r.lemma}` : r.lemma);
 
   const rightGroup = document.createElement('div');
@@ -158,11 +158,26 @@ function renderResults(resultsContainer) {
   if (r.examples && r.examples.length > 0) {
     const exBox = document.createElement('div');
     exBox.className = 'search-examples';
+    const exampleHeading = document.createElement('h3');
+    exampleHeading.className = 'search-example-heading';
+    exampleHeading.textContent = 'Beispiel';
+    exBox.appendChild(exampleHeading);
     for (const ex of r.examples) {
-      const p = document.createElement('p');
-      p.className = 'muted search-example';
-      p.textContent = `• ${ex.de}`;
-      exBox.appendChild(p);
+      const example = document.createElement('div');
+      example.className = 'search-example';
+      const german = document.createElement('p');
+      german.className = 'search-example-de';
+      german.lang = 'de';
+      german.textContent = ex.de || '';
+      example.appendChild(german);
+      if (ex.fa) {
+        const persian = document.createElement('p');
+        persian.className = 'search-example-fa';
+        persian.dir = 'rtl';
+        persian.textContent = ex.fa;
+        example.appendChild(persian);
+      }
+      exBox.appendChild(example);
     }
     resCard.appendChild(exBox);
   }
@@ -179,7 +194,11 @@ function renderResults(resultsContainer) {
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'btn btn-primary search-add-button';
-    addBtn.textContent = '+ Add to my list';
+    const homeIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    homeIcon.setAttribute('viewBox', '0 0 24 24');
+    homeIcon.setAttribute('aria-hidden', 'true');
+    homeIcon.innerHTML = '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10z"/><path d="M2 10h20"/>';
+    addBtn.append(homeIcon, document.createTextNode('Add to my words'));
     addBtn.onclick = () => {
       setPendingPrefill(r);
       window.location.hash = '#/words';
@@ -260,8 +279,9 @@ export function renderSearch(container) {
   const searchCard = document.createElement('section');
   searchCard.className = 'card search-panel';
 
-  const h2 = document.createElement('h2');
-  h2.textContent = 'Dictionary Search';
+  const h2 = document.createElement('h1');
+  h2.className = 'search-page-title';
+  h2.textContent = 'German vocabulary';
   searchCard.appendChild(h2);
 
   const form = document.createElement('form');
@@ -284,10 +304,32 @@ export function renderSearch(container) {
   searchIcon.setAttribute('aria-hidden', 'true');
   searchIcon.classList.add('search-icon');
   searchIcon.innerHTML = '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>';
-  inputWrap.append(searchIcon, input);
+  const clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'search-clear';
+  clearBtn.setAttribute('aria-label', 'Clear search');
+  clearBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  clearBtn.hidden = !input.value;
+  inputWrap.append(searchIcon, input, clearBtn);
 
   const resultsContainer = document.createElement('div');
   resultsContainer.className = 'search-results';
+
+  clearBtn.onclick = () => {
+    clearTimeout(debounceTimer);
+    activeController?.abort();
+    searchState.query = '';
+    searchState.loading = false;
+    searchState.error = null;
+    searchState.result = null;
+    searchState.suggestions = [];
+    searchState.fromCache = false;
+    searchState.alreadyInList = false;
+    input.value = '';
+    clearBtn.hidden = true;
+    renderResults(resultsContainer);
+    input.focus();
+  };
 
   const scheduleSearch = (val) => {
     searchState.query = val.trim();
@@ -298,11 +340,13 @@ export function renderSearch(container) {
   };
 
   input.addEventListener('input', (e) => {
+    clearBtn.hidden = !e.target.value;
     if (e.isComposing) return;
     scheduleSearch(e.target.value);
   });
 
   input.addEventListener('compositionend', (e) => {
+    clearBtn.hidden = !e.target.value;
     scheduleSearch(e.target.value);
   });
 

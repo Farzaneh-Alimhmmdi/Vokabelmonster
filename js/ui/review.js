@@ -23,6 +23,8 @@ let reviewState = {
   feedback: null, // { correct: boolean, message: string }
   reviewedCount: 0,
   lastAction: null,
+  isChewing: false,
+  isSaving: false,
   loaded: false,
   error: null,
 };
@@ -51,10 +53,14 @@ async function loadQueue() {
 }
 
 async function applyRating(card, rating, rerender) {
+  if (reviewState.isSaving) return;
+  reviewState.isSaving = true;
   const prevSrs = card.srs;
   const newSrs = schedule(prevSrs, rating, Date.now());
+  let cardUpdated = false;
   try {
     await updateCard(card.id, { srs: newSrs });
+    cardUpdated = true;
     const logId = await addReviewLog({
       cardId: card.id,
       ts: Date.now(),
@@ -65,13 +71,37 @@ async function applyRating(card, rating, rerender) {
     reviewState.queue.shift();
     reviewState.reviewedCount += 1;
     reviewState.lastAction = { card, prevSrs, logId };
+    reviewState.isSaving = false;
+    reviewState.isChewing = true;
     reviewState.flipped = false;
     reviewState.feedback = null;
     rerender();
   } catch (err) {
+    reviewState.isSaving = false;
+    if (cardUpdated) {
+      try {
+        await updateCard(card.id, { srs: prevSrs });
+      } catch (rollbackError) {
+        reviewState.error = `Review save failed (${err.message}); rollback failed (${rollbackError.message}). Refresh to resync.`;
+        rerender();
+        return;
+      }
+    }
     reviewState.error = `Failed to save review: ${err.message}`;
     rerender();
   }
+}
+
+function escapeRegExp(value) {
+  const specialChars = new Set(['\\', '.', '*', '+', '?', '^', '$', '{', '}', '(', ')', '|', '[', ']']);
+  return [...String(value)].map((char) => specialChars.has(char) ? `\\${char}` : char).join('');
+}
+function shuffled(items) {
+  for (let i = items.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
 }
 
 function getDistractors(card, allCards, count = 3) {
@@ -105,23 +135,44 @@ export async function renderReview(container) {
     return;
   }
 
+  const pageTitle = document.createElement('h1');
+  pageTitle.className = 'screen-title review-page-title';
+  pageTitle.textContent = 'Review';
+  container.appendChild(pageTitle);
+
+  // Keep the session tally playful: cards are eaten, not measured with a progress bar.
+  const isChewing = reviewState.isChewing;
+  reviewState.isChewing = false;
+
   // Top bar
   const topBar = document.createElement('div');
   topBar.className = 'row-between review-toolbar';
 
   const countBadge = document.createElement('span');
   countBadge.className = 'badge review-count';
-  countBadge.textContent = `Remaining: ${reviewState.queue.length} · Done: ${reviewState.reviewedCount}`;
+  countBadge.textContent = `${reviewState.queue.length} to gobble · ${reviewState.reviewedCount} gobbled`;
 
   const btnGroup = document.createElement('div');
   btnGroup.className = 'review-toolbar-actions';
+  const optionsMenu = document.createElement('details');
+  optionsMenu.className = 'review-options-menu';
+  const optionsSummary = document.createElement('summary');
+  optionsSummary.setAttribute('aria-label', 'Review options');
+  optionsSummary.textContent = '•••';
+  const optionsContent = document.createElement('div');
+  optionsContent.className = 'review-options-content';
+  optionsMenu.append(optionsSummary, optionsContent);
+  btnGroup.appendChild(optionsMenu);
 
   if (reviewState.lastAction) {
     const undoBtn = document.createElement('button');
     undoBtn.type = 'button';
     undoBtn.className = 'btn btn-sm';
     undoBtn.textContent = 'Undo';
+    undoBtn.disabled = reviewState.isSaving;
     undoBtn.onclick = async () => {
+      if (reviewState.isSaving) return;
+      reviewState.isSaving = true;
       const { card, prevSrs, logId } = reviewState.lastAction;
       try {
         const restored = await updateCard(card.id, { srs: prevSrs });
@@ -129,58 +180,76 @@ export async function renderReview(container) {
         reviewState.queue.unshift(restored);
         reviewState.reviewedCount = Math.max(0, reviewState.reviewedCount - 1);
         reviewState.lastAction = null;
+        reviewState.isSaving = false;
+        reviewState.isChewing = false;
         reviewState.flipped = false;
         reviewState.feedback = null;
         rerender();
       } catch (err) {
+        reviewState.isSaving = false;
         reviewState.error = `Undo failed: ${err.message}`;
         rerender();
       }
     };
-    btnGroup.appendChild(undoBtn);
+    optionsContent.appendChild(undoBtn);
   }
 
   const refreshBtn = document.createElement('button');
   refreshBtn.type = 'button';
   refreshBtn.className = 'btn btn-sm';
   refreshBtn.textContent = 'Refresh';
+  refreshBtn.disabled = reviewState.isSaving;
   refreshBtn.onclick = async () => {
     reviewState.loaded = false;
     await loadQueue();
     rerender();
   };
-  btnGroup.appendChild(refreshBtn);
+  optionsContent.appendChild(refreshBtn);
 
   topBar.append(countBadge, btnGroup);
   container.appendChild(topBar);
 
-  // Monster mascot status
+  // Monster status and word-eaten session tally.
   const isHungry = reviewState.queue.length > 0;
-  const monsterBar = document.createElement('div');
-  monsterBar.className = 'card review-mascot';
+  const monsterBar = document.createElement('section');
+  monsterBar.className = `card review-mascot ${isHungry ? 'is-hungry' : 'is-full'}${isChewing ? ' is-chewing' : ''}`;
+  monsterBar.setAttribute('aria-live', 'polite');
 
-  const monsterEmoji = document.createElement('span');
-  monsterEmoji.className = 'review-mascot-emoji';
-  monsterEmoji.textContent = isHungry ? '👾' : '🥳';
+  const monsterFigure = document.createElement('img');
+  monsterFigure.className = 'review-mascot-figure';
+  monsterFigure.src = isHungry ? './assets/monster-hungry.png' : './assets/monster-full.png';
+  monsterFigure.alt = isHungry ? 'Hungry green Vokabelmonster' : 'Full and happy green Vokabelmonster';
+  monsterFigure.width = 512;
+  monsterFigure.height = isHungry ? 507 : 377;
+  monsterFigure.decoding = 'async';
 
   const monsterText = document.createElement('div');
   monsterText.className = 'review-mascot-copy';
   const deMsg = document.createElement('div');
   deMsg.className = 'review-mascot-de';
   deMsg.textContent = isHungry
-    ? 'Ich habe Hunger! Gib mir Wörter!'
-    : 'Super gemacht! Ich bin satt!';
+    ? 'Ich habe Hunger! Füttere mich!'
+    : 'Satt und glücklich! Gut gemacht!';
 
   const faMsg = document.createElement('div');
   faMsg.className = 'muted review-mascot-fa';
   faMsg.dir = 'rtl';
-
   faMsg.textContent = isHungry
-    ? 'گرسنه‌ام! بهم کلمه بده!'
-    : 'آفرین! امروز سیر شدم!';
+    ? 'گرسنه‌ام! با مرور واژه‌ها سیرم کن.'
+    : 'سیر و خوشحالم! عالی بود.';
 
-  monsterText.append(deMsg, faMsg);
-  monsterBar.append(monsterEmoji, monsterText);
+  const biteTally = document.createElement('div');
+  biteTally.className = 'review-bites';
+  const biteNumber = document.createElement('strong');
+  biteNumber.className = 'review-bites-count';
+  biteNumber.textContent = String(isHungry ? reviewState.queue.length : reviewState.reviewedCount);
+  const biteLabel = document.createElement('span');
+  biteLabel.className = 'review-bites-label';
+  biteLabel.textContent = isHungry ? 'words to full' : 'words gobbled';
+  biteTally.append(biteNumber, biteLabel);
+
+  monsterText.append(deMsg, faMsg, biteTally);
+  monsterBar.append(monsterFigure, monsterText);
   container.appendChild(monsterBar);
 
   // Mode selector
@@ -205,7 +274,7 @@ export async function renderReview(container) {
     };
     modesRow.appendChild(chip);
   }
-  container.appendChild(modesRow);
+  optionsContent.appendChild(modesRow);
 
   if (reviewState.queue.length === 0) {
     const doneCard = document.createElement('section');
@@ -241,7 +310,7 @@ export async function renderReview(container) {
   }
 
   const flashcard = document.createElement('section');
-  flashcard.className = 'card review-flashcard';
+  flashcard.className = `card review-flashcard ${reviewState.flipped ? 'is-revealed' : 'is-ready'}`;
 
   const topCardRow = document.createElement('div');
   topCardRow.className = 'row-between review-card-top';
@@ -253,7 +322,7 @@ export async function renderReview(container) {
   speakBtn.type = 'button';
   speakBtn.className = 'btn btn-sm review-pronounce';
   speakBtn.setAttribute('aria-label', 'Pronounce word');
-  speakBtn.textContent = '🔊';
+  speakBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg>';
   speakBtn.onclick = () =>
     speakGerman(card.article ? `${card.article} ${card.lemma}` : card.lemma);
 
@@ -265,7 +334,7 @@ export async function renderReview(container) {
     promptEl.className = `review-prompt${effectiveMode === 'cloze' ? ' review-prompt-cloze' : ''}`;
     if (effectiveMode === 'cloze') {
       const ex = card.examples[0].de;
-      const masked = ex.replace(new RegExp(card.lemma, 'i'), '______');
+      const masked = ex.replace(new RegExp(escapeRegExp(card.lemma), 'i'), '______');
 
       promptEl.textContent = masked;
     } else {
@@ -400,7 +469,7 @@ export async function renderReview(container) {
       flashcard.appendChild(nextBtn);
     } else {
       const distractors = getDistractors(card, reviewState.allCards, 3);
-      const options = [card, ...distractors].sort(() => Math.random() - 0.5);
+      const options = shuffled([card, ...distractors]);
       const optsWrap = document.createElement('div');
       optsWrap.className = 'review-options';
 
@@ -511,13 +580,31 @@ export async function renderReview(container) {
     { label: 'Easy', rating: RATING.EASY, cls: 'btn' },
   ];
 
+  const ratingIcons = {
+    again: '<path d="M3 11a9 9 0 1 1 2.2 6"/><path d="M3 4v7h7"/>',
+    hard: '<path d="M3 12h18"/><path d="M6 8v8M4 9v6M18 8v8M20 9v6"/>',
+    good: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
+    easy: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3z"/>',
+  };
   const now = Date.now();
   for (const b of buttons) {
     const preview = schedule(card.srs, b.rating, now);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `${b.cls} review-rating-button`;
-    btn.textContent = `${b.label} (${formatInterval(preview.interval)})`;
+    btn.dataset.rating = b.label.toLowerCase();
+    btn.disabled = reviewState.isSaving;
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = ratingIcons[b.label.toLowerCase()];
+    const label = document.createElement('span');
+    label.className = 'review-rating-label';
+    label.textContent = b.label;
+    const interval = document.createElement('span');
+    interval.className = 'review-rating-interval';
+    interval.textContent = formatInterval(preview.interval);
+    btn.append(icon, label, interval);
     btn.onclick = () => applyRating(card, b.rating, rerender);
     ratingsGrid.appendChild(btn);
   }

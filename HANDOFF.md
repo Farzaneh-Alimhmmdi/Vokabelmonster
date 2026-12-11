@@ -1,8 +1,9 @@
 # Vokabelmonster Handoff
 
-- **Project status**: Visual redesign, Goethe import/database recovery, and the 1.4.7 UI polish pass are implemented. The actual generated A1 JSON was not present in this checkout.
+- **Project status**: Core study flows, Goethe import/database recovery, and the mockup-led UI pass are implemented. The actual generated A1 JSON was not present in this checkout.
+- **UI design skill**: `.claude/skills/frontend-design/SKILL.md` (installed from `anthropics/skills`; follow the user-provided mockups as the visual authority).
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **App version in this branch**: `1.4.7`
+- **App version in this branch**: `1.5.1`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases
