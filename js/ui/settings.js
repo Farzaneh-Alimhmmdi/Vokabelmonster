@@ -1,5 +1,5 @@
 import { APP_VERSION } from '../version.js';
-import { getErrorLog } from '../app.js';
+import { checkForAppUpdate, getErrorLog } from '../app.js';
 import {
   DB_NAME,
   DB_VERSION,
@@ -489,5 +489,24 @@ export async function renderSettings(container) {
   const versionRow = document.createElement('div');
   versionRow.className = 'settings-version';
   addRow(versionRow, 'App version', `v${APP_VERSION}`);
+  const updateStatus = document.createElement('p');
+  updateStatus.className = 'settings-update-status muted';
+  updateStatus.setAttribute('role', 'status');
+  const updateButton = document.createElement('button');
+  updateButton.type = 'button';
+  updateButton.className = 'btn btn-sm settings-check-update';
+  updateButton.textContent = 'Check for updates';
+  updateButton.onclick = async () => {
+    updateButton.disabled = true;
+    updateStatus.textContent = 'Checking…';
+    try {
+      updateStatus.textContent = await checkForAppUpdate();
+    } catch (err) {
+      updateStatus.textContent = `Update check failed: ${err.message}`;
+    } finally {
+      updateButton.disabled = false;
+    }
+  };
+  versionRow.append(updateButton, updateStatus);
   container.appendChild(versionRow);
 }

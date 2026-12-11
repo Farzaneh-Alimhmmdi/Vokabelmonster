@@ -5,6 +5,7 @@ import { renderWords } from './ui/words.js';
 import { renderLists } from './ui/lists.js';
 import { renderStats } from './ui/stats.js';
 import { renderSettings } from './ui/settings.js';
+import { APP_VERSION } from './version.js';
 
 const ROUTES = {
   search: renderSearch,
@@ -17,6 +18,7 @@ const ROUTES = {
 const HEADER_COLLAPSE_SCROLL = Number.parseFloat(
   getComputedStyle(document.documentElement).getPropertyValue('--header-collapse-scroll')
 );
+let appServiceWorkerRegistration = null;
 
 function getRoute() {
   const hash = window.location.hash.replace(/^#\/?/, '').split('?')[0];
@@ -127,20 +129,53 @@ window.addEventListener('unhandledrejection', (e) => {
   showErrorBoundary(e.reason instanceof Error ? e.reason : new Error(message));
 });
 
-function showUpdateToast() {
+function getWorkerVersion(worker) {
+  if (typeof MessageChannel === 'undefined') return Promise.resolve('');
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timeout = window.setTimeout(() => resolve(''), 1200);
+    channel.port1.onmessage = (event) => {
+      window.clearTimeout(timeout);
+      resolve(String(event.data?.version || ''));
+      channel.port1.close();
+    };
+    worker.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
+  });
+}
+
+function showUpdateToast(version = '') {
   if (document.getElementById('sw-update-toast')) return;
   const toast = document.createElement('div');
   toast.id = 'sw-update-toast';
   toast.className = 'update-toast';
 
   const txt = document.createElement('span');
-  txt.textContent = 'New version available!';
+  txt.textContent = version ? `Version ${version} is ready.` : 'A new app version is ready.';
 
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'btn btn-primary btn-sm';
   btn.textContent = 'Reload';
-  btn.onclick = () => window.location.reload();
+  btn.onclick = () => {
+    btn.disabled = true;
+    btn.textContent = 'Updating…';
+    const worker = appServiceWorkerRegistration?.waiting;
+    if (worker) {
+      let didReload = false;
+      let timeoutId = 0;
+      const reloadOnControl = () => {
+        if (didReload) return;
+        didReload = true;
+        window.clearTimeout(timeoutId);
+        window.location.reload();
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', reloadOnControl, { once: true });
+      worker.postMessage({ type: 'SKIP_WAITING' });
+      timeoutId = window.setTimeout(reloadOnControl, 5000);
+      return;
+    }
+    window.location.reload();
+  };
 
   toast.append(txt, btn);
   document.body.appendChild(toast);
@@ -149,22 +184,38 @@ function showUpdateToast() {
 async function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+    const reg = await navigator.serviceWorker.register('./sw.js', {
+      scope: './',
+      updateViaCache: 'none',
+    });
+    appServiceWorkerRegistration = reg;
     if (reg.waiting && navigator.serviceWorker.controller) {
-      showUpdateToast();
+      getWorkerVersion(reg.waiting).then(showUpdateToast);
     }
     reg.addEventListener('updatefound', () => {
       const worker = reg.installing;
       if (!worker) return;
       worker.addEventListener('statechange', () => {
         if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-          showUpdateToast();
+          getWorkerVersion(worker).then(showUpdateToast);
         }
       });
     });
+    // Ask the browser to revalidate sw.js instead of waiting for its periodic check.
+    reg.update().catch((err) => console.warn('Service worker update check failed:', err));
   } catch (err) {
     console.warn('Service worker registration failed:', err);
   }
+}
+
+export async function checkForAppUpdate() {
+  if (!('serviceWorker' in navigator)) return 'Service worker updates are not supported in this browser.';
+  const reg = appServiceWorkerRegistration || await navigator.serviceWorker.getRegistration('./');
+  if (!reg) return 'The app update service is not registered yet.';
+  appServiceWorkerRegistration = reg;
+  await reg.update();
+  if (reg.waiting || reg.installing) return `Checking for an update to v${APP_VERSION}…`;
+  return `Update check complete. App version: v${APP_VERSION}.`;
 }
 
 async function requestPersistence() {

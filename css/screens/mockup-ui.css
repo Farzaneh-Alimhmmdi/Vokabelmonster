@@ -544,6 +544,9 @@ html, body {
 .settings-version .settings-row { min-height: 34px; padding: 0; border: 0; justify-content: flex-start; gap: 6px; }
 .settings-version .settings-row-label, .settings-version .settings-row-value { max-width: none; padding: 0; background: transparent; color: var(--text-muted); font-size: 18px; font-weight: 400; text-align: start; }
 .settings-version .settings-row-value { color: var(--text-muted); }
+.settings-check-update { min-height: 34px; padding-inline: 10px; border: 1px solid var(--paper-edge); background: transparent; color: var(--text); font-size: 12px; }
+.settings-update-status { margin: 4px 0 0; font-size: 12px; }
+.settings-update-status:empty { display: none; }
 
 @keyframes monster-chomp {
   0% { transform: scale(1) rotate(0); }
