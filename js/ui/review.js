@@ -217,10 +217,10 @@ export async function renderReview(container) {
 
   const monsterFigure = document.createElement('img');
   monsterFigure.className = 'review-mascot-figure';
-  monsterFigure.src = isHungry ? './assets/monster-hungry.png' : './assets/monster-full.png';
-  monsterFigure.alt = isHungry ? 'Hungry green Vokabelmonster' : 'Full and happy green Vokabelmonster';
+  monsterFigure.src = './assets/monster-brand.png';
+  monsterFigure.alt = 'Green Vokabelmonster mascot';
   monsterFigure.width = 512;
-  monsterFigure.height = isHungry ? 507 : 377;
+  monsterFigure.height = 467;
   monsterFigure.decoding = 'async';
 
   const monsterText = document.createElement('div');
