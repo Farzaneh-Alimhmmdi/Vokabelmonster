@@ -1,5 +1,6 @@
 :root {
   /* Vokabelmonster language journal: warm paper, forest ink, orange study marks. */
+  color-scheme: light;
   --bg: #F4EEDF;
   --bg-grad: radial-gradient(circle at 2px 3px, rgba(78, 61, 38, .045) .65px, transparent .9px), radial-gradient(circle at 11px 13px, rgba(255,255,255,.48) .8px, transparent 1px);
   --surface: #FFF9EF;
@@ -16,6 +17,8 @@
   --accent: #C75B26;
   --accent-strong: #A9471A;
   --accent-soft: #F8E4D5;
+  --on-accent: #FFF9EF;
+  --on-article-badge: #FFFFFF;
   --on-primary: #FFF9EF;
   --success: #28774B;
   --success-tint: #E0EEE3;
@@ -111,6 +114,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    color-scheme: dark;
     --bg: #18231B;
     --bg-grad: radial-gradient(circle at 2px 3px, rgba(218, 202, 162, .045) .65px, transparent .9px), radial-gradient(circle at 11px 13px, rgba(255,255,255,.025) .8px, transparent 1px);
     --surface: #222F26;
@@ -127,6 +131,8 @@
     --accent: #E58B53;
     --accent-strong: #F0A16B;
     --accent-soft: #493324;
+    --on-accent: #24160F;
+    --on-article-badge: #F7F3E8;
     --on-primary: #14251A;
     --success: #72C18A;
     --success-tint: #294335;
@@ -136,11 +142,11 @@
     --danger-tint: #492C2B;
     --info: #84B5E5;
     --info-tint: #27394A;
-    --art-der: #70A9E3;
+    --art-der: #315E8A;
     --art-der-tint: #27394A;
-    --art-die: #EF8188;
+    --art-die: #97434C;
     --art-die-tint: #492C2B;
-    --art-das: #68B983;
+    --art-das: #326747;
     --art-das-tint: #294335;
     --shadow-sm: 0 1px 2px rgba(0,0,0,.22), 0 4px 13px rgba(0,0,0,.2);
     --shadow-md: 0 7px 20px rgba(0,0,0,.3);
