@@ -3,7 +3,7 @@
 - **Project status**: Core study flows, Goethe import/database recovery, and the mockup-led UI pass are implemented. The actual generated A1 JSON was not present in this checkout.
 - **UI design skill**: `.claude/skills/frontend-design/SKILL.md` (installed from `anthropics/skills`; follow the user-provided mockups as the visual authority).
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **App version in this branch**: `1.5.3`
+- **App version in this branch**: `1.5.4`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases
