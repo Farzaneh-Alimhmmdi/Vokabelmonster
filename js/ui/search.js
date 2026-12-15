@@ -2,6 +2,7 @@ import { lookupWord } from '../dictionary.js';
 import { getCardByLemma, getDictCache, setDictCache } from '../db.js';
 import { setPendingPrefill } from './words.js';
 import { speakGerman } from '../tts.js';
+import { createStudyPrompt, getDueCount } from '../reminders.js';
 
 let searchState = {
   query: '',
@@ -272,7 +273,7 @@ async function runSearch(query, resultsContainer) {
   }
 }
 
-export function renderSearch(container) {
+export async function renderSearch(container) {
   container.classList.add('search-screen');
   container.innerHTML = '';
 
@@ -363,7 +364,13 @@ export function renderSearch(container) {
 
   form.append(inputWrap, btn);
   searchCard.appendChild(form);
-  container.append(searchCard, resultsContainer);
+  container.append(searchCard);
+  try {
+    container.appendChild(await createStudyPrompt(await getDueCount()));
+  } catch {
+    container.appendChild(await createStudyPrompt(0));
+  }
+  container.appendChild(resultsContainer);
 
   renderResults(resultsContainer);
 }

@@ -14,6 +14,7 @@ import {
   buildReviewQueue,
 } from '../srs.js';
 import { speakGerman } from '../tts.js';
+import { createStudyPrompt, updateDueCountBadge } from '../reminders.js';
 
 let reviewState = {
   allCards: [],
@@ -71,6 +72,7 @@ async function applyRating(card, rating, rerender) {
     reviewState.queue.shift();
     reviewState.reviewedCount += 1;
     reviewState.lastAction = { card, prevSrs, logId };
+    void updateDueCountBadge();
     reviewState.isSaving = false;
     reviewState.isChewing = true;
     reviewState.flipped = false;
@@ -139,6 +141,7 @@ export async function renderReview(container) {
   pageTitle.className = 'screen-title review-page-title';
   pageTitle.textContent = 'Review';
   container.appendChild(pageTitle);
+  container.appendChild(await createStudyPrompt(reviewState.queue.length, { isReview: true }));
 
   // Keep the session tally playful: cards are eaten, not measured with a progress bar.
   const isChewing = reviewState.isChewing;
@@ -180,6 +183,7 @@ export async function renderReview(container) {
         reviewState.queue.unshift(restored);
         reviewState.reviewedCount = Math.max(0, reviewState.reviewedCount - 1);
         reviewState.lastAction = null;
+        void updateDueCountBadge();
         reviewState.isSaving = false;
         reviewState.isChewing = false;
         reviewState.flipped = false;
@@ -218,7 +222,7 @@ export async function renderReview(container) {
   const monsterFigure = document.createElement('img');
   monsterFigure.className = 'review-mascot-figure';
   monsterFigure.src = './assets/monster-brand.png';
-  monsterFigure.alt = 'Green Vokabelmonster mascot';
+  monsterFigure.alt = isHungry ? 'Hungry green Vokabelmonster' : 'Full and happy green Vokabelmonster';
   monsterFigure.width = 512;
   monsterFigure.height = 467;
   monsterFigure.decoding = 'async';
