@@ -6,6 +6,7 @@ import { renderLists } from './ui/lists.js';
 import { renderStats } from './ui/stats.js';
 import { renderSettings } from './ui/settings.js';
 import { APP_VERSION } from './version.js';
+import { updateDueCountBadge } from './reminders.js';
 
 const ROUTES = {
   search: renderSearch,
@@ -233,6 +234,9 @@ async function init() {
   window.addEventListener('online', updateNetworkStatus);
   window.addEventListener('offline', updateNetworkStatus);
   window.addEventListener('hashchange', renderCurrentRoute);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void updateDueCountBadge();
+  });
   window.addEventListener('scroll', updateHeaderCollapse, { passive: true });
   updateHeaderCollapse();
 
@@ -243,6 +247,7 @@ async function init() {
   }
 
   await requestPersistence();
+  void updateDueCountBadge();
   await registerSW();
   await renderCurrentRoute();
 }

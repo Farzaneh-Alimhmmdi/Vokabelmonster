@@ -1,0 +1,77 @@
+.study-prompt {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid var(--paper-edge);
+  background: var(--surface);
+}
+.study-prompt-mascot {
+  display: block;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+.study-prompt-content { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.study-prompt-message { margin: 0; color: var(--text); font-size: 18px; font-weight: 600; }
+.study-prompt-start { min-width: 82px; min-height: 42px; }
+.reminder-setup-suggestion {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  padding-top: 9px;
+  border-top: 1px solid var(--paper-edge);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.reminder-setup-suggestion span { flex: 1; }
+.reminder-setup-suggestion a { color: var(--primary-strong); font-weight: 700; }
+.reminder-suggestion-dismiss { width: 32px; height: 32px; border: 0; background: transparent; color: var(--text-muted); font-size: 23px; }
+.settings-reminder-card .daily-reminder-controls { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; }
+.daily-reminder-time-label { color: var(--text); font-size: 16px; }
+.daily-reminder-time { min-height: 44px; max-width: 150px; padding-inline: 10px; }
+.daily-reminder-toggle { display: flex; grid-column: 1 / -1; align-items: center; gap: 10px; min-height: 46px; color: var(--text); }
+.daily-reminder-toggle input { width: 22px; height: 22px; accent-color: var(--primary); }
+.daily-reminder-add { grid-column: 1 / -1; width: 100%; }
+.daily-reminder-explanation { grid-column: 1 / -1; margin: 2px 0 0; line-height: 1.75; }
+.calendar-import-steps, .shortcuts-alternative ol { padding-inline-start: 24px; color: var(--text); line-height: 1.9; }
+.shortcuts-alternative { margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--paper-edge); color: var(--text); }
+.shortcuts-alternative > summary { min-height: 38px; align-content: center; cursor: pointer; font-weight: 600; }
+.shortcuts-alternative p { line-height: 1.7; }
+.settings-badge-card .settings-action-button { width: 100%; }
+.reminder-toast-close { flex: 0 0 auto; width: 30px; height: 30px; border: 0; background: transparent; color: var(--text-muted); font-size: 22px; }
+.reminder-toast {
+  position: fixed;
+  z-index: 1000;
+  inset-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  bottom: calc(var(--tab-safe-height) + 18px);
+  max-width: 560px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+  animation: reminder-toast-dismiss 5s ease 3s forwards;
+}
+@keyframes reminder-toast-dismiss {
+  to { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reminder-toast { animation: none; }
+}
+@media (max-width: 390px) {
+  .study-prompt { grid-template-columns: 50px minmax(0,1fr); gap: 8px; padding: 10px; }
+  .study-prompt-mascot { width: 50px; height: 50px; }
+  .study-prompt-content { flex-wrap: wrap; }
+  .study-prompt-message { font-size: 16px; }
+  .study-prompt-start { min-height: 38px; }
+}

@@ -3,7 +3,7 @@
 - **Project status**: Core study flows, Goethe import/database recovery, and the mockup-led UI pass are implemented. The actual generated A1 JSON was not present in this checkout.
 - **UI design skill**: `.claude/skills/frontend-design/SKILL.md` (installed from `anthropics/skills`; follow the user-provided mockups as the visual authority).
 - **Live URL**: `https://farzaneh-alimhmmdi.github.io/Vokabelmonster/`
-- **App version in this branch**: `1.5.4`
+- **App version in this branch**: `1.5.5`
 - **Last git tag**: `phase-7-done`
 
 ## Completed phases
@@ -22,7 +22,7 @@ Original feature phases (0–7) and all five visual redesign stages are complete
 ## File map
 - `index.html`: App shell, iOS meta tags, header, bottom tab bar.
 - `manifest.webmanifest`: PWA manifest with relative `./` paths.
-- `sw.js`: Service worker with versioned cache (`vokabelmonster-v1.4.7`) and relative precache URLs.
+- `sw.js`: Service worker with versioned cache (currently `vokabelmonster-v1.5.5`) and relative precache URLs.
 - `css/app.css`: Mobile-first styles, light/dark mode CSS variables, safe-area insets.
 - `js/version.js`: Single source of truth for `APP_VERSION`.
 - `js/app.js`: Bootstrap, IndexedDB init, SW registration, hash router.
@@ -32,7 +32,10 @@ Original feature phases (0–7) and all five visual redesign stages are complete
 - `js/ui/review.js`: Review queue, flashcard, and exercise modes.
 - `js/ui/words.js`: Words CRUD, search/tag filters, and backup UI.
 - `js/ui/stats.js`: Streak, daily-goal, state-count, activity-chart, and difficult-word dashboard.
-- `js/ui/settings.js`: Settings & diagnostics (version, network, storage persistence, DB counts).
+- `js/ui/settings.js`: Settings & diagnostics, daily Calendar reminder setup, and optional due-count badge permission button.
+- `js/ics.js`: Pure iCalendar generator with floating local time, recurrence, alarm, escaping, and UTF-8 folding.
+- `js/reminders.js`: Daily-limit-aware due count, opportunistic app-badge updates, and study prompt UI.
+- `css/screens/reminders.css`: Study prompt, reminder controls, steps, and transient toast styles.
 - `icons/*`: Monster placeholder PNGs (192, 512, maskable 512, apple-touch-icon 180).
 
 ## Data model & DB version
@@ -49,8 +52,13 @@ Original feature phases (0–7) and all five visual redesign stages are complete
 - Kept `APP_VERSION` in `js/version.js` and mirrored `CACHE_VERSION` in `sw.js` (classic SW script) for maximum iOS Safari compatibility.
 - Used `lemmaNorm` as the unique index name on `cards` for lowercase-normalized lemma duplicate prevention.
 
+## Reminder limits / iPhone verification
+- iOS PWAs cannot schedule their own local notifications; Notification Triggers and Periodic Background Sync are unavailable. The daily reminder is an imported recurring Calendar event with a Calendar alert, not a notification scheduled by this app. Web Push requires a server and is not implemented.
+- App-icon badges are best-effort and only run when `navigator.setAppBadge` is supported and permitted. Permission is requested only after the Settings button is tapped; unsupported/denied APIs fail silently.
+- Verify on an installed Home Screen PWA: create the Calendar event, confirm the daily repeat/alert and tappable app link, import the same `.ics` again and confirm it updates rather than duplicates, and test badge count/clear after answering due cards. This iPhone verification is still pending.
+
 ## Known bugs
-- None.
+- None confirmed; iPhone Calendar import behavior and iOS badge behavior still need device verification.
 
 ## Backlog
 - Phase 1: Manual cards CRUD, default tags, search & tag filter.
@@ -60,6 +68,7 @@ Original feature phases (0–7) and all five visual redesign stages are complete
 - Phase 5: Stats & monster mascot states.
 - Phase 6: Backup, CSV/JSON import/export, sharing between phones.
 - Phase 7: Performance, error log, SW update toast, Persian README.
+- Web Push with a server: future-only; requires HTTPS, an installed Home Screen app, iOS 16.4+, VAPID keys, and a server.
 
 ## How to run/test
 ```bash

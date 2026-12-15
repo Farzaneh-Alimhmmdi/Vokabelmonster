@@ -1,4 +1,4 @@
-const CACHE_VERSION = '1.5.4';
+const CACHE_VERSION = '1.5.5';
 const CACHE_NAME = `vokabelmonster-v${CACHE_VERSION}`;
 
 const PRECACHE_PATHS = [
@@ -16,6 +16,7 @@ const PRECACHE_PATHS = [
   './css/screens/stats.css',
   './css/screens/settings.css',
   './css/screens/mockup-ui.css',
+  './css/screens/reminders.css',
   './assets/monster-brand.png',
   './assets/paper-grain.svg',
   './assets/fonts/noto-naskh-arabic-regular.woff2',
@@ -24,6 +25,8 @@ const PRECACHE_PATHS = [
   './assets/monster-full.png',
   './js/app.js',
   './js/version.js',
+  './js/ics.js',
+  './js/reminders.js',
   './js/db.js',
   './js/srs.js',
   './js/tts.js',
@@ -53,7 +56,13 @@ function resolveAssetUrls(paths) {
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      await cache.addAll(resolveAssetUrls(PRECACHE_PATHS));
+      await Promise.all(resolveAssetUrls(PRECACHE_PATHS).map(async (assetUrl) => {
+        try {
+          await cache.add(assetUrl);
+        } catch {
+          // A single missing asset must not prevent the rest of the app from installing.
+        }
+      }));
       for (const optUrl of resolveAssetUrls(OPTIONAL_PATHS)) {
         try {
           await cache.add(optUrl);

@@ -16,9 +16,42 @@ import {
 } from '../db.js';
 import { cardsToCsv, parseCsvToCards } from '../csv.js';
 import { getLastDictDebug } from '../dictionary.js';
+import { buildDailyReminderIcs } from '../ics.js';
+import { updateDueCountBadge } from '../reminders.js';
 
 let settingsBanner = null;
 let pendingImport = null; // { mode: 'backup'|'cards', data, newCount, existingCount }
+let calendarStepsVisible = false;
+
+function showReminderToast(text) {
+  document.getElementById('reminder-toast')?.remove();
+  const toast = document.createElement('div');
+  toast.id = 'reminder-toast';
+  toast.className = 'reminder-toast';
+  toast.setAttribute('role', 'status');
+  const message = document.createElement('span');
+  message.textContent = text;
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'reminder-toast-close';
+  close.setAttribute('aria-label', 'بستن پیام');
+  close.textContent = '×';
+  close.onclick = () => toast.remove();
+  toast.append(message, close);
+  document.body.appendChild(toast);
+}
+
+function downloadCalendarBlob(blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'vokabelmonster-reminder.ics';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
 
 function addRow(parent, label, value) {
   const row = document.createElement('div');
@@ -80,12 +113,14 @@ export async function renderSettings(container) {
   lh2.textContent = 'Study routine';
   limitsCard.appendChild(lh2);
 
-  const [newPerDay, maxReviewsPerDay, dailyGoal, lastBackup, dictMode] = await Promise.all([
+  const [newPerDay, maxReviewsPerDay, dailyGoal, lastBackup, dictMode, reminderEnabled, reminderTime] = await Promise.all([
     getSetting('newPerDay', 10),
     getSetting('maxReviewsPerDay', 100),
     getSetting('dailyGoal', 20),
     getSetting('lastBackupTs', null),
     getSetting('dictMode', 'online'),
+    getSetting('reminderEnabled', false),
+    getSetting('reminderTime', '19:00'),
   ]);
 
   const form = document.createElement('form');
@@ -135,6 +170,142 @@ export async function renderSettings(container) {
   form.append(fNew.wrap, fMax.wrap, fGoal.wrap, saveBtn);
   limitsCard.appendChild(form);
   container.appendChild(limitsCard);
+
+  // Daily calendar reminder: no server or background notification scheduling is used.
+  const reminderCard = document.createElement('section');
+  reminderCard.className = 'card settings-card settings-reminder-card';
+  const reminderHeading = document.createElement('h2');
+  reminderHeading.textContent = 'Daily reminder';
+  const reminderForm = document.createElement('div');
+  reminderForm.className = 'daily-reminder-controls';
+  const timeLabel = document.createElement('label');
+  timeLabel.className = 'daily-reminder-time-label';
+  timeLabel.htmlFor = 'daily-reminder-time';
+  timeLabel.textContent = 'Reminder time';
+  const timeInput = document.createElement('input');
+  timeInput.id = 'daily-reminder-time';
+  timeInput.className = 'input daily-reminder-time';
+  timeInput.type = 'time';
+  timeInput.value = /^([01]\d|2[0-3]):[0-5]\d$/.test(reminderTime) ? reminderTime : '19:00';
+  timeInput.onchange = async () => {
+    try { await setSetting('reminderTime', timeInput.value || '19:00'); } catch { /* Keep the picker usable if storage is unavailable. */ }
+  };
+  const toggleLabel = document.createElement('label');
+  toggleLabel.className = 'daily-reminder-toggle';
+  const toggle = document.createElement('input');
+  toggle.type = 'checkbox';
+  toggle.checked = Boolean(reminderEnabled);
+  toggle.onchange = async () => {
+    try { await setSetting('reminderEnabled', toggle.checked); } catch { /* No OS reminder is scheduled from this toggle. */ }
+  };
+  const toggleText = document.createElement('span');
+  toggleText.textContent = 'Remind me daily';
+  toggleLabel.append(toggle, toggleText);
+  const addCalendarBtn = document.createElement('button');
+  addCalendarBtn.type = 'button';
+  addCalendarBtn.className = 'btn btn-primary settings-action-button daily-reminder-add';
+  addCalendarBtn.textContent = 'Add reminder to Calendar';
+  addCalendarBtn.onclick = async () => {
+    try {
+      const time = timeInput.value || '19:00';
+      const appUrl = window.location.origin + window.location.pathname;
+      const icsText = buildDailyReminderIcs({
+        time,
+        title: '🧌 Vokabelmonster: Zeit für Vokabeln!',
+        description: 'کلمه‌های امروز منتظرت هستند\nHeute warten deine Vokabeln auf dich.',
+        url: appUrl,
+      });
+      const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+      let delivered = false;
+      if (typeof navigator.share === 'function' && typeof File === 'function') {
+        const file = new File([blob], 'vokabelmonster-reminder.ics', { type: 'text/calendar;charset=utf-8' });
+        let canShareFile = true;
+        try {
+          canShareFile = typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] });
+        } catch { canShareFile = false; }
+        if (canShareFile) {
+          try {
+            await navigator.share({ files: [file] });
+            delivered = true;
+          } catch (error) {
+            if (error?.name === 'AbortError') return;
+          }
+        }
+      }
+      if (!delivered) downloadCalendarBlob(blob);
+      await setSetting('reminderTime', time);
+      await setSetting('reminderEnabled', true);
+      calendarStepsVisible = true;
+      showReminderToast('فایل یادآور آماده شد؛ آن را در Calendar اضافه کن.');
+      rerender();
+    } catch (err) {
+      settingsBanner = { type: 'error', text: `Calendar reminder could not be created: ${err.message}` };
+      rerender();
+    }
+  };
+  const reminderExplanation = document.createElement('p');
+  reminderExplanation.className = 'muted daily-reminder-explanation';
+  reminderExplanation.dir = 'rtl';
+  reminderExplanation.textContent = 'وب‌اپ‌های آیفون به‌تنهایی نمی‌توانند اعلان زمان‌بندی‌شده بفرستند؛ این یادآور را با رویدادی تکرارشونده و دارای هشدار در Calendar تنظیم می‌کنیم. برای خاموش‌کردن یا تغییر رویدادِ اضافه‌شده، آن را در Calendar ویرایش کن؛ این کلید به‌تنهایی رویداد Calendar را حذف نمی‌کند.';
+  reminderForm.append(timeLabel, timeInput, toggleLabel, addCalendarBtn, reminderExplanation);
+  reminderCard.append(reminderHeading, reminderForm);
+
+  if (calendarStepsVisible || reminderEnabled) {
+    const steps = document.createElement('ol');
+    steps.className = 'calendar-import-steps';
+    steps.dir = 'rtl';
+    for (const text of ['فایل را باز کن.', 'روی Add All بزن.', 'در Calendar بررسی کن که Alert روشن باشد.']) {
+      const item = document.createElement('li');
+      item.textContent = text;
+      steps.appendChild(item);
+    }
+    reminderCard.appendChild(steps);
+  }
+
+  const shortcuts = document.createElement('details');
+  shortcuts.className = 'shortcuts-alternative';
+  const shortcutsSummary = document.createElement('summary');
+  shortcutsSummary.textContent = 'Alternative: Shortcuts automation (optional)';
+  const shortcutsNote = document.createElement('p');
+  shortcutsNote.className = 'muted';
+  shortcutsNote.dir = 'rtl';
+  shortcutsNote.textContent = 'اختیاری و تأییدنشده: نمی‌توانم تضمین کنم این اتوماسیون با این وب‌اپ کار کند.';
+  const shortcutsSteps = document.createElement('ol');
+  shortcutsSteps.dir = 'rtl';
+  for (const text of ['اپ Shortcuts را باز کن.', 'به Automation برو و ساخت اتوماسیون شخصی را انتخاب کن.', 'Time of Day را بزن و زمان و تکرار روزانه را تنظیم کن.', 'Add Action را بزن و Show Notification را انتخاب کن.']) {
+    const item = document.createElement('li');
+    item.textContent = text;
+    shortcutsSteps.appendChild(item);
+  }
+  shortcuts.append(shortcutsSummary, shortcutsNote, shortcutsSteps);
+  reminderCard.appendChild(shortcuts);
+  container.appendChild(reminderCard);
+
+  if ('setAppBadge' in navigator) {
+    const badgeCard = document.createElement('section');
+    badgeCard.className = 'card settings-card settings-badge-card';
+    const badgeHeading = document.createElement('h2');
+    badgeHeading.textContent = 'Due-count badge';
+    const badgeNote = document.createElement('p');
+    badgeNote.className = 'muted';
+    badgeNote.dir = 'rtl';
+    badgeNote.textContent = 'برای نمایش تعداد کارت‌های سررسیدشده روی آیکون، اگر iOS اجازهٔ اعلان بخواهد، فقط با زدن همین دکمه درخواست می‌شود.';
+    const badgeButton = document.createElement('button');
+    badgeButton.type = 'button';
+    badgeButton.className = 'btn settings-action-button';
+    badgeButton.textContent = 'Show due-count badge';
+    badgeButton.onclick = async () => {
+      try {
+        if (typeof Notification !== 'undefined' && Notification.permission !== 'granted' && typeof Notification.requestPermission === 'function') {
+          await Notification.requestPermission();
+        }
+      } catch { /* Permission prompts can be unavailable or declined. */ }
+      const count = await updateDueCountBadge();
+      if (count !== null) showReminderToast(`تعداد کارت‌های امروز: ${count}`);
+    };
+    badgeCard.append(badgeHeading, badgeNote, badgeButton);
+    container.appendChild(badgeCard);
+  }
 
   // 1b. Dictionary Mode
   const dictCard = document.createElement('section');
