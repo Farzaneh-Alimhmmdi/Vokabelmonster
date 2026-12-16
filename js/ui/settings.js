@@ -143,13 +143,9 @@ export async function renderSettings(container) {
   dh2.textContent = 'Dictionary';
   dictCard.appendChild(dh2);
 
-  let hasOfflineFile = false;
-  try {
-    const headRes = await fetch('./data/de-dict.json', { method: 'HEAD' });
-    hasOfflineFile = headRes.ok;
-  } catch {
-    hasOfflineFile = false;
-  }
+  // This repository does not bundle data/de-dict.json. Keep offline modes
+  // disabled without probing a known-missing URL on every Settings render.
+  const hasOfflineFile = false;
 
   const effectiveMode = !hasOfflineFile && dictMode !== 'online' ? 'online' : dictMode;
   const modes = [

@@ -1,4 +1,4 @@
-const CACHE_VERSION = '1.5.4';
+const CACHE_VERSION = '1.5.5';
 const CACHE_NAME = `vokabelmonster-v${CACHE_VERSION}`;
 
 const PRECACHE_PATHS = [
@@ -43,8 +43,6 @@ const PRECACHE_PATHS = [
   './icons/apple-touch-icon-180.png',
 ];
 
-const OPTIONAL_PATHS = ['./data/de-dict.json'];
-
 function resolveAssetUrls(paths) {
   const scope = self.registration ? self.registration.scope : self.location.href;
   return paths.map((path) => new URL(path, scope).toString());
@@ -54,13 +52,6 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       await cache.addAll(resolveAssetUrls(PRECACHE_PATHS));
-      for (const optUrl of resolveAssetUrls(OPTIONAL_PATHS)) {
-        try {
-          await cache.add(optUrl);
-        } catch {
-          // Optional file (e.g. data/de-dict.json) may not exist; ignore
-        }
-      }
     })
   );
   self.skipWaiting();

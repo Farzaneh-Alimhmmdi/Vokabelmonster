@@ -108,6 +108,22 @@ export async function renderLists(container) {
     name.onclick = () => { state.listId = list.id; state.search = ''; state.statusFilter = 'all'; state.topicFilter = 'all'; state.page = 1; state.multi = false; state.selected.clear(); rerender(); };
     top.appendChild(name); card.appendChild(top);
     const source = document.createElement('p'); source.className = 'muted list-source'; source.textContent = `${items.length.toLocaleString()} words`; card.appendChild(source);
+    const addToReview = button('Add to Review', async () => {
+      try {
+        const [listItems, currentCards] = await Promise.all([getWordListItems(list.id), getAllCards()]);
+        const pending = listItems.filter((item) => !isWordInDeck(item, currentCards));
+        if (!pending.length) { toast('All words in this list are already in your deck.'); return; }
+        state.listId = list.id;
+        state.search = ''; state.statusFilter = 'all'; state.topicFilter = 'all'; state.page = 1;
+        state.multi = false; state.selected.clear();
+        state.confirm = {
+          kind: 'add', title: 'all words not yet added',
+          itemIds: pending.map((item) => item.id), count: pending.length,
+        };
+        rerender();
+      } catch (error) { toast(`Could not prepare this list: ${error.message}`, true); }
+    }, 'btn btn-primary list-review-cta');
+    card.appendChild(addToReview);
     const actions = document.createElement('div'); actions.className = 'list-actions';
     actions.append(button('Open list', () => { state.listId = list.id; state.search = ''; state.statusFilter = 'all'; state.topicFilter = 'all'; state.page = 1; state.multi = false; state.selected.clear(); rerender(); }), button('Edit', () => { state.listId = list.id; state.editingList = true; rerender(); }), button('Share list', async () => { try { await shareList(list); toast('List exported.'); } catch (e) { toast(e.message, true); } }));
     actions.append(button('Delete', () => { state.confirm = { kind: 'delete-list', list }; rerender(); }, 'btn btn-danger btn-sm'));
@@ -329,7 +345,7 @@ async function renderListDetail(container, list, rerender) {
       if (!pending.length) { toast('All words are already in your deck.'); return; }
       state.confirm = { kind: 'add', title: 'next 20 words', itemIds: pending.map((item) => item.id), count: pending.length }; rerender();
     }, 'btn btn-primary'),
-    button('Add all not yet added', () => {
+    button('Add all to Review', () => {
       const pending = items.filter((item) => !addedIds.has(item.id));
       if (!pending.length) { toast('All words are already in your deck.'); return; }
       state.confirm = { kind: 'add', title: 'all words not yet added', itemIds: pending.map((item) => item.id), count: pending.length }; rerender();
@@ -348,7 +364,7 @@ async function renderListDetail(container, list, rerender) {
   }
   if (state.confirm?.kind === 'add') {
     const confirm = document.createElement('div'); confirm.className = 'list-confirm';
-    const msg = document.createElement('p'); msg.textContent = `Add ${state.confirm.count.toLocaleString()} ${state.confirm.title} to Words? Existing cards will be skipped.`;
+    const msg = document.createElement('p'); msg.textContent = `Add ${state.confirm.count.toLocaleString()} ${state.confirm.title} to Words? Existing cards will be skipped. New cards become available in Review (daily new-card limits still apply).`;
     confirm.append(msg, button('Confirm add', async () => { const ids = state.confirm.itemIds; state.confirm = null; await addItems(ids, list, items, cards, rerender); }, 'btn btn-primary'), button('Cancel', () => { state.confirm = null; rerender(); })); header.appendChild(confirm);
   }
   container.appendChild(header);
