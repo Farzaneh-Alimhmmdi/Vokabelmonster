@@ -3,6 +3,7 @@
 .list-summary { padding: var(--space-4); }
 .list-title-link { min-height: var(--tap-target); padding: 0; border: 0; background: transparent; color: var(--text); font-size: var(--fs-lg); font-weight: 700; text-align: start; }
 .list-source { margin: 0; }
+.list-review-cta { width: 100%; margin-top: var(--space-2); }
 .list-actions, .list-tools, .list-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .list-actions { margin-top: var(--space-3); }
 .list-actions .btn, .list-row-actions .btn, .list-confirm .btn, .list-header > .btn, .list-item-edit .btn { min-height: var(--tap-target); }
